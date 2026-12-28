@@ -36,7 +36,10 @@ export async function POST(req: NextRequest) {
     where: { email: body.email },
   });
 
-  const passwordMatches = user ? await verifyPassword(body.password, user.passwordHash) : false;
+  // Google・GitHubだけで登録した人はパスワードを持たない(passwordHash が null)。
+  // その場合はパスワードでのログインを常に失敗させる。
+  const passwordMatches =
+    user?.passwordHash ? await verifyPassword(body.password, user.passwordHash) : false;
 
   if (!user || !passwordMatches) {
     return NextResponse.json<ApiError>(

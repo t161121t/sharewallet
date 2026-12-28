@@ -77,7 +77,8 @@ describe("PUT /api/users/me/password", () => {
     expect(mockUpdate).not.toHaveBeenCalled();
   });
 
-  it("currentPasswordが文字列以外(配列)なら400を返す", async () => {
+  it("パスワード設定済みのユーザーで、currentPasswordが文字列以外(配列)なら400を返す", async () => {
+    mockFindUnique.mockResolvedValue({ id: USER_ID, passwordHash: "stored-hash" });
     const res = await PUT(
       createJsonRequest(URL, {
         method: "PUT",
@@ -233,6 +234,40 @@ describe("PUT /api/users/me/password", () => {
     expect(res.status).toBe(500);
     await expect(res.json()).resolves.toEqual({
       error: "パスワードの変更に失敗しました",
+    });
+  });
+
+  it("パスワード設定済みのユーザーで、currentPasswordが無いと400を返す", async () => {
+    mockFindUnique.mockResolvedValue({ id: USER_ID, passwordHash: "stored-hash" });
+    const res = await PUT(
+      createJsonRequest(URL, {
+        method: "PUT",
+        body: { newPassword: "new-pass-123" },
+      })
+    );
+
+    expect(res.status).toBe(400);
+    expect(mockCompare).not.toHaveBeenCalled();
+    expect(mockUpdate).not.toHaveBeenCalled();
+  });
+
+  it("パスワード未設定(Google・GitHubで登録)のユーザーは、現在のパスワードなしで設定できる", async () => {
+    mockFindUnique.mockResolvedValue({ id: USER_ID, passwordHash: null });
+    mockHash.mockResolvedValue("new-hash");
+    mockUpdate.mockResolvedValue({});
+
+    const res = await PUT(
+      createJsonRequest(URL, {
+        method: "PUT",
+        body: { currentPassword: "", newPassword: "new-pass-123" },
+      })
+    );
+
+    expect(res.status).toBe(200);
+    expect(mockCompare).not.toHaveBeenCalled();
+    expect(mockUpdate).toHaveBeenCalledWith({
+      where: { id: USER_ID },
+      data: { passwordHash: "new-hash" },
     });
   });
 

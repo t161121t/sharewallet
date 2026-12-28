@@ -175,4 +175,18 @@ describe("POST /api/auth/login", () => {
       },
     });
   });
+  it("パスワード未設定(Google・GitHubで登録)のユーザーは、パスワードではログインできない", async () => {
+    mockFindUnique.mockResolvedValue({ ...USER, passwordHash: null });
+
+    const res = await POST(
+      createJsonRequest(URL, {
+        method: "POST",
+        body: { email: USER.email, password: "anything" },
+      })
+    );
+
+    expect(res.status).toBe(401);
+    expect(mockCompare).not.toHaveBeenCalled();
+    expect(mockCreateToken).not.toHaveBeenCalled();
+  });
 });
