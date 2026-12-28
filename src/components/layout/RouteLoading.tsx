@@ -55,6 +55,4 @@ export default function RouteLoading({ text = "読み込み中...", withShell = 
       </div>
     </div>
   );
-  if (withShell) return <AppShell>{body}</AppShell>;
-  return <div className="min-h-dvh bg-canvas">{body}</div>;
 }
