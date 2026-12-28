@@ -4,10 +4,12 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import toast from "react-hot-toast";
-import ScreenContainer from "@/components/layout/ScreenContainer";
-import PageTransition from "@/components/layout/PageTransition";
+import { Clock, Link2Off } from "lucide-react";
+import AuthLayout from "@/components/layout/AuthLayout";
+import Button from "@/components/ui/Button";
+import EmptyState from "@/components/ui/EmptyState";
 import GroupAvatar from "@/components/ui/GroupAvatar";
-import PrimaryButton from "@/components/ui/PrimaryButton";
+import Spinner from "@/components/ui/Spinner";
 import type { InvitationInfo } from "@/types";
 import { ApiClientError, acceptInvitation, getInvitationInfo, isAuthenticated } from "@/lib/apiClient";
 
@@ -59,82 +61,54 @@ export default function InvitePage() {
   };
 
   return (
-    <ScreenContainer>
-      <PageTransition className="flex flex-col items-center w-full gap-6 py-12 px-4">
-        {state === "loading" && (
-          <p className="text-[#7a756d] dark:text-[#9e9a93]">読み込み中...</p>
-        )}
+    <AuthLayout>
+      {state === "loading" && (
+        <div className="flex flex-col items-center gap-3 py-10 text-slate-500">
+          <Spinner size={24} className="text-primary" />
+          <p className="text-sm">読み込み中...</p>
+        </div>
+      )}
 
-        {(state === "invalid" || state === "expired") && (
-          <div className="flex flex-col items-center gap-4 text-center">
-            <div className="text-4xl">{state === "expired" ? "⏰" : "🚫"}</div>
-            <h1 className="text-xl font-bold text-[#2d2a26] dark:text-[#eae7e1]">
-              {state === "expired"
-                ? "招待リンクの有効期限が切れています"
-                : "無効な招待リンクです"}
-            </h1>
-            <p className="text-sm text-[#7a756d] dark:text-[#9e9a93]">
-              グループのオーナーに新しい招待リンクを発行してもらってください。
-            </p>
-            <Link
-              href="/dashboard"
-              className="text-sm underline text-[#c9a227]"
-            >
-              ダッシュボードへ
-            </Link>
-          </div>
-        )}
+      {(state === "invalid" || state === "expired") && (
+        <EmptyState
+          icon={state === "expired" ? <Clock size={22} /> : <Link2Off size={22} />}
+          title={state === "expired" ? "招待リンクの有効期限が切れています" : "無効な招待リンクです"}
+          description="新しいリンクをオーナーに発行してもらってください。"
+          action={
+            <Button href="/dashboard" variant="outline" size="sm">
+              ホームへ
+            </Button>
+          }
+        />
+      )}
 
-        {state === "valid" && info && (
-          <div className="flex flex-col items-center gap-6 w-full max-w-sm">
-            <GroupAvatar
-              name={info.groupName}
-              color={info.groupColor}
-              iconUrl={info.groupIconUrl}
-              size={80}
-            />
-            <div className="text-center">
-              <p className="text-sm text-[#7a756d] dark:text-[#9e9a93] mb-1">
-                グループへの招待
+      {state === "valid" && info && (
+        <div className="flex flex-col items-center text-center">
+          <p className="text-xs font-bold tracking-wider text-primary-600">グループへの招待</p>
+          <GroupAvatar name={info.groupName} color={info.groupColor} iconUrl={info.groupIconUrl} size={64} className="mt-4" />
+          <h1 className="mt-3 text-xl font-bold text-slate-900">{info.groupName}</h1>
+          <p className="mt-1 text-sm text-slate-500">
+            メンバー {info.memberCount} 人・{info.createdByName} さんから
+          </p>
+          {info.expiresAt && (
+            <p className="mt-1 text-xs text-slate-400">{new Date(info.expiresAt).toLocaleDateString("ja-JP")} まで有効</p>
+          )}
+
+          <div className="mt-6 w-full">
+            <Button size="lg" fullWidth onClick={handleJoin} loading={joining}>
+              {isAuthenticated() ? "このグループに参加する" : "ログインして参加する"}
+            </Button>
+            {!isAuthenticated() && (
+              <p className="mt-4 text-sm text-slate-600">
+                アカウントをお持ちでない方は{" "}
+                <Link href={`/register?redirect=/invite/${token}`} className="font-bold text-primary-700 hover:underline">
+                  新規登録
+                </Link>
               </p>
-              <h1 className="text-2xl font-bold text-[#2d2a26] dark:text-[#eae7e1]">
-                {info.groupName}
-              </h1>
-              <p className="text-sm text-[#7a756d] dark:text-[#9e9a93] mt-1">
-                メンバー {info.memberCount} 人 ・ {info.createdByName} が招待
-              </p>
-              {info.expiresAt && (
-                <p className="text-xs text-[#7a756d] dark:text-[#9e9a93] mt-1">
-                  {new Date(info.expiresAt).toLocaleDateString("ja-JP")} まで有効
-                </p>
-              )}
-            </div>
-
-            <div className="w-full flex flex-col gap-3">
-              {isAuthenticated() ? (
-                <PrimaryButton onClick={handleJoin} loading={joining}>
-                  このグループに参加する
-                </PrimaryButton>
-              ) : (
-                <>
-                  <PrimaryButton onClick={handleJoin} loading={joining}>
-                    ログインして参加する
-                  </PrimaryButton>
-                  <p className="text-center text-xs text-[#7a756d] dark:text-[#9e9a93]">
-                    アカウントをお持ちでない方は{" "}
-                    <Link
-                      href={`/register?redirect=/invite/${token}`}
-                      className="underline text-[#c9a227]"
-                    >
-                      新規登録
-                    </Link>
-                  </p>
-                </>
-              )}
-            </div>
+            )}
           </div>
-        )}
-      </PageTransition>
-    </ScreenContainer>
+        </div>
+      )}
+    </AuthLayout>
   );
 }

@@ -4,12 +4,9 @@ import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import toast from "react-hot-toast";
-import ScreenContainer from "@/components/layout/ScreenContainer";
-import PageTransition from "@/components/layout/PageTransition";
-import Logo from "@/components/ui/Logo";
-import TextInput from "@/components/ui/TextInput";
-import PrimaryButton from "@/components/ui/PrimaryButton";
-import CoinIcon from "@/components/ui/CoinIcon";
+import AuthLayout from "@/components/layout/AuthLayout";
+import TextField from "@/components/ui/TextField";
+import Button from "@/components/ui/Button";
 import { register, ApiClientError } from "@/lib/apiClient";
 import {
   MAX_PASSWORD_BYTES,
@@ -65,11 +62,19 @@ function RegisterForm() {
   };
 
   return (
-    <div className="flex flex-col gap-5 w-full flex-1">
-      <TextInput
+    <form
+      noValidate
+      className="flex flex-col gap-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void handleRegister();
+      }}
+    >
+      <TextField
         label="名前"
-        type="text"
-        placeholder="名前を入力"
+        required
+        autoComplete="name"
+        placeholder="山田 太郎"
         value={name}
         onChange={(v) => {
           setName(v);
@@ -77,9 +82,11 @@ function RegisterForm() {
         }}
         error={errors.name}
       />
-      <TextInput
+      <TextField
         label="メールアドレス"
-        type="text"
+        required
+        type="email"
+        autoComplete="email"
         placeholder="example@example.com"
         value={email}
         onChange={(v) => {
@@ -88,54 +95,44 @@ function RegisterForm() {
         }}
         error={errors.email}
       />
-      <TextInput
+      <TextField
         label="パスワード"
+        required
         type="password"
+        autoComplete="new-password"
         placeholder="パスワードを入力"
+        hint={`${MIN_PASSWORD_LENGTH}文字以上`}
         value={password}
         onChange={(v) => {
           setPassword(v);
-          if (errors.password)
-            setErrors((e) => ({ ...e, password: undefined }));
+          if (errors.password) setErrors((e) => ({ ...e, password: undefined }));
         }}
         error={errors.password}
       />
-
-      <div className="pt-2">
-        <PrimaryButton onClick={handleRegister} loading={loading}>
-          新規登録
-        </PrimaryButton>
-      </div>
-
-      <p className="text-center text-base text-[#7a756d] dark:text-[#9e9a93] mt-1">
-        <Link
-          href="/login"
-          className="underline hover:text-[#2d2a26] dark:hover:text-[#eae7e1] transition-colors duration-150"
-          aria-label="ログイン画面へ"
-        >
-          ログインはこちら
-        </Link>
-      </p>
-    </div>
+      <Button type="submit" size="lg" fullWidth loading={loading} className="mt-2">
+        アカウントを作成
+      </Button>
+    </form>
   );
 }
 
 export default function RegisterPage() {
   return (
-    <ScreenContainer>
-      <PageTransition className="flex flex-col items-center w-full flex-1">
-        <div className="pt-4 pb-8">
-          <Logo size={100} showScriptText={true} />
-        </div>
-
-        <Suspense fallback={<div className="flex-1" />}>
-          <RegisterForm />
-        </Suspense>
-
-        <footer className="py-4 flex justify-center mt-auto">
-          <CoinIcon size="md" />
-        </footer>
-      </PageTransition>
-    </ScreenContainer>
+    <AuthLayout
+      title="新規登録"
+      description="アカウントを作成してください"
+      note={
+        <>
+          登録済みの方は{" "}
+          <Link href="/login" className="font-bold text-primary-700 hover:underline" aria-label="ログイン画面へ">
+            ログイン
+          </Link>
+        </>
+      }
+    >
+      <Suspense fallback={<div className="h-80" />}>
+        <RegisterForm />
+      </Suspense>
+    </AuthLayout>
   );
 }

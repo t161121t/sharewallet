@@ -1,10 +1,10 @@
-type GenreSelectProps = {
-  value: string;
-  onChange: (value: string) => void;
-};
+"use client";
 
-const GENRE_OPTIONS = [
-  { value: "", label: "ジャンル" },
+import { useId } from "react";
+import FormField from "./FormField";
+import Select, { type SelectOption } from "./Select";
+
+export const GENRE_OPTIONS: SelectOption[] = [
   { value: "食費", label: "食費" },
   { value: "交通", label: "交通費" },
   { value: "住居", label: "住居費" },
@@ -18,30 +18,26 @@ const GENRE_OPTIONS = [
   { value: "その他", label: "その他" },
 ];
 
-export default function GenreSelect({ value, onChange }: GenreSelectProps) {
+type GenreSelectProps = {
+  value: string;
+  onChange: (value: string) => void;
+  required?: boolean;
+  error?: string;
+};
+
+/** 支出のジャンル(カテゴリ)を選ぶプルダウン */
+export default function GenreSelect({ value, onChange, required, error }: GenreSelectProps) {
+  const id = useId();
   return (
-    <label className="w-full">
-      <div className="text-base font-medium text-[#4a4540] dark:text-[#c5c0b8] mb-2">
-        ジャンル
-      </div>
-      <select
+    <FormField label="ジャンル" htmlFor={id} required={required} error={error}>
+      <Select
+        id={id}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className={[
-          "w-full h-13 rounded-xl px-4 outline-none appearance-none cursor-pointer text-base",
-          "bg-black/[0.04] dark:bg-white/10",
-          "text-[#2d2a26] dark:text-[#eae7e1]",
-          "transition-all duration-200 ease-out",
-          "focus:ring-2 focus:ring-primary",
-        ].join(" ")}
-        aria-label="ジャンルを選択"
-      >
-        {GENRE_OPTIONS.map((opt) => (
-          <option key={opt.value || "empty"} value={opt.value}>
-            {opt.label}
-          </option>
-        ))}
-      </select>
-    </label>
+        options={GENRE_OPTIONS}
+        placeholder="選択してください"
+        invalid={Boolean(error)}
+      />
+    </FormField>
   );
 }

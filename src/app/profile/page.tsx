@@ -1,18 +1,19 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import Image from "next/image";
 import toast from "react-hot-toast";
-import { Button } from "konsta/react";
-import ScreenContainer from "@/components/layout/ScreenContainer";
-import PageTransition from "@/components/layout/PageTransition";
-import Header from "@/components/layout/Header";
-import BottomNav from "@/components/layout/BottomNav";
+import { LogOut } from "lucide-react";
+import AppShell from "@/components/layout/AppShell";
+import PageHeader from "@/components/layout/PageHeader";
 import RouteLoading from "@/components/layout/RouteLoading";
-import TextInput from "@/components/ui/TextInput";
-import PrimaryButton from "@/components/ui/PrimaryButton";
+import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
+import ColorPalette from "@/components/ui/ColorPalette";
+import FormField from "@/components/ui/FormField";
+import ImagePicker from "@/components/ui/ImagePicker";
+import MemberAvatar from "@/components/ui/MemberAvatar";
+import TextField from "@/components/ui/TextField";
 import type { UserProfile } from "@/types";
 import {
   isAuthenticated,
@@ -32,25 +33,24 @@ import {
 } from "@/lib/validation";
 
 const AVATAR_COLORS = [
-  "#c9a227",
-  "#3B82F6",
-  "#EC4899",
-  "#10B981",
-  "#6366F1",
-  "#F43F5E",
-  "#8B5CF6",
-  "#14B8A6",
-  "#e67e22",
-  "#64748B",
+  { color: "#1f3a68", label: "ネイビー" },
+  { color: "#2563eb", label: "ブルー" },
+  { color: "#0891b2", label: "シアン" },
+  { color: "#16a34a", label: "グリーン" },
+  { color: "#ca8a04", label: "イエロー" },
+  { color: "#ea580c", label: "オレンジ" },
+  { color: "#dc2626", label: "レッド" },
+  { color: "#db2777", label: "ピンク" },
+  { color: "#9333ea", label: "パープル" },
+  { color: "#c9a227", label: "ゴールド" },
 ];
 
 export default function ProfilePage() {
   const router = useRouter();
-  const fileRef = useRef<HTMLInputElement>(null);
   const [isReady, setIsReady] = useState(false);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  const [color, setColor] = useState("#c9a227");
+  const [color, setColor] = useState(AVATAR_COLORS[0].color);
   const [avatarUrl, setAvatarUrl] = useState<string | undefined>(undefined);
   const [avatarDirty, setAvatarDirty] = useState(false);
   const [userId, setUserId] = useState("u1");
@@ -101,45 +101,9 @@ export default function ProfilePage() {
     if (cached) setIsReady(true);
   }, [router]);
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    if (!file.type.startsWith("image/")) {
-      toast.error("画像ファイルを選択してください");
-      return;
-    }
-
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error("5MB以下の画像を選択してください");
-      return;
-    }
-
-    const reader = new FileReader();
-    reader.onload = () => {
-      const img = new window.Image();
-      img.onload = () => {
-        const canvas = document.createElement("canvas");
-        const size = 200;
-        canvas.width = size;
-        canvas.height = size;
-        const ctx = canvas.getContext("2d")!;
-        const min = Math.min(img.width, img.height);
-        const sx = (img.width - min) / 2;
-        const sy = (img.height - min) / 2;
-        ctx.drawImage(img, sx, sy, min, min, 0, 0, size, size);
-        setAvatarUrl(canvas.toDataURL("image/jpeg", 0.85));
-        setAvatarDirty(true);
-      };
-      img.src = reader.result as string;
-    };
-    reader.readAsDataURL(file);
-  };
-
-  const handleRemoveAvatar = () => {
-    setAvatarUrl(undefined);
+  const handleAvatarChange = (dataUrl: string | undefined) => {
+    setAvatarUrl(dataUrl);
     setAvatarDirty(true);
-    if (fileRef.current) fileRef.current.value = "";
   };
 
   const handleSave = async () => {
@@ -229,159 +193,96 @@ export default function ProfilePage() {
     }
   };
 
-  if (!isReady) return <RouteLoading text="プロフィールを読み込み中..." withBottomNav />;
+  if (!isReady) return <RouteLoading text="プロフィールを読み込み中..." withShell />;
 
   return (
-    <ScreenContainer header={<Header title="マイページ" large />}>
-      <PageTransition className="flex flex-col w-full flex-1 pb-24 gap-4">
-        <p className="text-sm text-[#7a756d] dark:text-[#9e9a93] -mt-1">
-          プロフィール情報をここで管理できます
-        </p>
+    <AppShell>
+      <PageHeader
+        title="マイページ"
+        actions={
+          <Button variant="outline" leftIcon={<LogOut size={16} />} onClick={handleLogout}>
+            ログアウト
+          </Button>
+        }
+      />
 
-        <Card contentWrapPadding="p-5">
-          <div className="flex flex-col items-center">
-            <button
-              type="button"
-              onClick={() => fileRef.current?.click()}
-              className="relative w-30 h-30 rounded-full overflow-hidden shadow-lg group transition-transform duration-150 active:scale-95"
-              style={{ backgroundColor: avatarUrl ? undefined : color }}
-            >
-              {avatarUrl ? (
-                <Image
-                  src={avatarUrl}
-                  alt="アバター"
-                  fill
-                  unoptimized
-                  className="object-cover"
-                  sizes="120px"
-                />
-              ) : (
-                <span className="flex items-center justify-center w-full h-full text-5xl font-bold text-white">
-                  {name ? name.charAt(0) : "?"}
-                </span>
-              )}
-              <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-200">
-                <svg viewBox="0 0 24 24" fill="white" width={28} height={28}>
-                  <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" />
-                </svg>
-              </div>
-            </button>
-
-            <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleFileChange} />
-            <p className="text-lg font-bold text-[#2d2a26] dark:text-[#eae7e1] mt-3">
-              {name || "未設定"}
-            </p>
-            <p className="text-sm text-[#7a756d] dark:text-[#9e9a93] mt-1">
-              {email || "未設定"}
-            </p>
-            <p className="text-xs text-[#9e9a93] dark:text-[#666360] mt-2">
-              タップして写真を変更
-            </p>
-            {avatarUrl && (
-              <button
-                type="button"
-                onClick={handleRemoveAvatar}
-                className="text-sm text-red-500 dark:text-red-400 mt-3 underline hover:text-red-600"
-              >
-                写真を削除
-              </button>
-            )}
-          </div>
-        </Card>
-
-        <Card contentWrapPadding="p-5">
-          <h2 className="text-base font-bold text-[#2d2a26] dark:text-[#eae7e1] mb-4">
-            プロフィール編集
-          </h2>
-          <div className="flex flex-col gap-4 w-full">
-            <TextInput label="名前" type="text" placeholder="名前を入力" value={name} onChange={setName} />
-            <TextInput label="メールアドレス" type="email" placeholder="example@example.com" value={email} onChange={setEmail} />
-
-            <div>
-              <p className="text-sm font-semibold text-[#4a4540] dark:text-[#c5c0b8] mb-1">
-                アイコンの色
-              </p>
-              <p className="text-xs text-[#9e9a93] dark:text-[#666360] mb-3">
-                写真未設定時に表示される色です
-              </p>
-              <div className="grid grid-cols-5 gap-3">
-                {AVATAR_COLORS.map((c) => (
-                  <button
-                    key={c}
-                    type="button"
-                    onClick={() => setColor(c)}
-                    className={[
-                      "w-11 h-11 rounded-full transition-all duration-150 justify-self-center",
-                      color === c
-                        ? "ring-3 ring-offset-2 ring-[#c9a227] scale-110"
-                        : "hover:scale-105",
-                    ].join(" ")}
-                    style={{ backgroundColor: c }}
-                    aria-label={`色 ${c}`}
-                  />
-                ))}
-              </div>
+      <div className="max-w-3xl space-y-4">
+        <Card
+          title="プロフィール"
+          footer={
+            <Button onClick={handleSave} loading={saving}>
+              変更を保存
+            </Button>
+          }
+        >
+          <div className="space-y-5">
+            <FormField label="写真" optional>
+              <ImagePicker
+                preview={<MemberAvatar name={name || "?"} color={color} avatarUrl={avatarUrl} size={64} />}
+                hasImage={Boolean(avatarUrl)}
+                onChange={handleAvatarChange}
+              />
+            </FormField>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <TextField label="名前" required placeholder="名前を入力" value={name} onChange={setName} />
+              <TextField
+                label="メールアドレス"
+                required
+                type="email"
+                placeholder="example@example.com"
+                value={email}
+                onChange={setEmail}
+              />
             </div>
+            <FormField label="アイコンの色">
+              <ColorPalette value={color} onChange={setColor} colors={AVATAR_COLORS} aria-label="アイコンの色" />
+            </FormField>
           </div>
         </Card>
 
-        <Card contentWrapPadding="p-4">
-          <PrimaryButton onClick={handleSave} loading={saving}>
-            保存する
-          </PrimaryButton>
-        </Card>
-
-        <Card contentWrapPadding="p-5">
-          <h2 className="text-base font-bold text-[#2d2a26] dark:text-[#eae7e1] mb-4">
-            パスワード変更
-          </h2>
-          <div className="flex flex-col gap-4 w-full">
-            <TextInput
+        <Card
+          title="パスワード変更"
+          footer={
+            <Button onClick={handleChangePassword} loading={changingPassword}>
+              パスワードを変更
+            </Button>
+          }
+        >
+          <div className="grid gap-4 sm:grid-cols-2">
+            <TextField
+              className="sm:col-span-2"
               label="現在のパスワード"
+              required
               type="password"
+              autoComplete="current-password"
               placeholder="現在のパスワードを入力"
               value={currentPassword}
               onChange={setCurrentPassword}
               disabled={changingPassword}
             />
-            <TextInput
+            <TextField
               label="新しいパスワード"
+              required
               type="password"
+              autoComplete="new-password"
               placeholder={`${MIN_PASSWORD_LENGTH}文字以上で入力`}
               value={newPassword}
               onChange={setNewPassword}
               disabled={changingPassword}
             />
-            <TextInput
+            <TextField
               label="新しいパスワード（確認）"
+              required
               type="password"
+              autoComplete="new-password"
               placeholder="もう一度入力"
               value={confirmPassword}
               onChange={setConfirmPassword}
               disabled={changingPassword}
             />
           </div>
-          <div className="mt-4">
-            <PrimaryButton onClick={handleChangePassword} loading={changingPassword}>
-              パスワードを変更する
-            </PrimaryButton>
-          </div>
         </Card>
-
-        <div className="w-full pt-1">
-          <Button
-            large
-            rounded
-            outline
-            onClick={handleLogout}
-            className="h-12 text-base !text-red-500 dark:!text-red-400 !border-red-300 dark:!border-red-700"
-          >
-            ログアウト
-          </Button>
-        </div>
-      </PageTransition>
-
-      <BottomNav />
-    </ScreenContainer>
+      </div>
+    </AppShell>
   );
 }

@@ -1,90 +1,74 @@
 @import "tailwindcss";
-@import "konsta/react/theme.css";
 
-:root {
-  --background: #faf8f5;
-  --foreground: #2d2a26;
-
-  /* Gold */
-  --color-gold-light: #f5d678;
-  --color-gold: #c9a227;
-  --color-gold-dark: #9a7b1a;
-
-  /* Surface */
-  --color-surface: #ffffff;
-  --color-surface-dim: #f0ece6;
-
-  /* Text */
-  --color-text-primary: #2d2a26;
-  --color-text-secondary: #7a756d;
-
-  /* Radius */
-  --radius-sm: 0.5rem;
-  --radius-md: 1rem;
-  --radius-full: 9999px;
-  /* iOSのカード・シート角丸(Konstaの大きめカード相当) */
-  --radius-card: 1.25rem;
-
-  /* iOSのhairlineセパレーター色 */
-  --color-separator: rgba(60, 60, 67, 0.29);
-}
-
-/* Konstaのブランドカラーをゴールドに差し替える。ここから ios-primary / md-light-primary
-   等の派生色がすべて自動生成される(node_modules/konsta/plugin-colors.js参照) */
+/*
+ * デザイントークン(業務SaaS風・銀行のような配色)
+ * - 基調色はネイビー(`primary`)、アクセントは黄色(`accent`)
+ * - `bg-primary` / `text-primary-700` / `bg-accent-400` のように使う
+ * - 中間色(文字・枠線・背景)は Tailwind 標準の slate を使う
+ * - 角丸は小さめ(入力・ボタン 6px / カード 8px)にして、業務アプリらしい落ち着いた印象にする
+ * 色を変えたいときは、ここの値だけを書き換えれば全画面に反映される。
+ */
 @theme {
-  --color-brand-primary: #c9a227;
+  /* ネイビー: 信頼感のある基調色(サイドバー・見出し・選択中の状態・リンク) */
+  --color-primary-50: #f1f4f9;
+  --color-primary-100: #dfe6f0;
+  --color-primary-200: #c2cfe2;
+  --color-primary-300: #98acc9;
+  --color-primary-400: #6a84ab;
+  --color-primary-500: #48638f;
+  --color-primary-600: #1f3a68;
+  --color-primary-700: #182f56;
+  --color-primary-800: #132544;
+  --color-primary-900: #0e1b33;
+  --color-primary: var(--color-primary-600);
+
+  /* 黄色: アクセント(主要ボタン・選択中の印・ロゴ)。白文字は読みにくいので文字はネイビーにする */
+  --color-accent-50: #fffbeb;
+  --color-accent-100: #fff3c4;
+  --color-accent-200: #ffe78a;
+  --color-accent-300: #ffd84d;
+  --color-accent-400: #ffc928;
+  --color-accent-500: #f5b400;
+  --color-accent-600: #d99a00;
+  --color-accent-700: #b07a00;
+  --color-accent: var(--color-accent-400);
+
+  /* アプリ全体の背景(カードの白と区別できる薄いグレー) */
+  --color-canvas: #f5f7fa;
+
+  --radius-control: 0.375rem;
+  --radius-card: 0.5rem;
+
+  --shadow-card: 0 1px 2px 0 rgb(15 23 42 / 0.04);
+  --shadow-overlay: 0 10px 30px -10px rgb(15 23 42 / 0.25);
+
+  --font-sans: var(--font-noto-sans-jp), "Hiragino Kaku Gothic ProN", "Hiragino Sans", Meiryo, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-  --font-script: var(--font-dancing-script);
+html {
+  color-scheme: light;
 }
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #111110;
-    --foreground: #eae7e1;
-    --color-surface: #1c1b19;
-    --color-surface-dim: #262522;
-    --color-text-primary: #eae7e1;
-    --color-text-secondary: #9e9a93;
-    --color-separator: rgba(84, 84, 88, 0.65);
-  }
-}
-
-/* Konsta UIは `dark:` をprefers-color-schemeではなく.darkクラスの有無で判定するため
-   (node_modules/konsta/styles/base.css)、既存コンポーネントのdark:クラスもKonstaの
-   コンポーネントも同じ基準で切り替わるよう、.darkクラスをOS設定に同期させる
-   (ThemeSyncコンポーネント、src/components/layout/ThemeSync.tsx参照) */
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-geist-sans, "Geist Sans", system-ui, -apple-system, sans-serif);
+  background: var(--color-canvas);
+  color: var(--color-slate-900);
+  font-family: var(--font-sans);
+  font-feature-settings: "palt";
+  -webkit-font-smoothing: antialiased;
 }
 
-/* Shimmer */
-@keyframes shimmer {
-  0% { background-position: -200% center; }
-  100% { background-position: 200% center; }
+/* 金額などの数字は桁がそろうよう等幅数字にする */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
-/* Coin rotation */
-@keyframes spin-slow {
-  from { transform: rotateY(0deg); }
-  to { transform: rotateY(360deg); }
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
-/* Fade-in */
-@keyframes fade-in-up {
-  from { opacity: 0; transform: translateY(16px); }
+@keyframes slide-up {
+  from { opacity: 0; transform: translateY(12px); }
   to { opacity: 1; transform: translateY(0); }
-}
-
-/* Safe area */
-@supports (padding-bottom: env(safe-area-inset-bottom)) {
-  body { padding-bottom: env(safe-area-inset-bottom); }
 }
