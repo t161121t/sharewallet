@@ -34,12 +34,12 @@ export const Login: Story = {};
 
 export const Top: Story = {
   args: {
-    title: "みんなの支出を、まとめて割り勘。",
-    description: "ふたりの生活費も、サークルの会計も",
+    title: undefined,
+    description: undefined,
     note: undefined,
     children: (
       <div className="flex flex-col gap-3">
-        <Button size="lg" fullWidth>はじめる</Button>
+        <Button size="lg" fullWidth>新規登録</Button>
         <Button size="lg" variant="outline" fullWidth>ログイン</Button>
       </div>
     ),
