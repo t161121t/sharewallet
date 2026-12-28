@@ -35,7 +35,7 @@ export const Login: Story = {};
 export const Top: Story = {
   args: {
     title: "みんなの支出を、まとめて割り勘。",
-    description: "シェアハウスや旅行の立て替えを記録・精算",
+    description: "ふたりの生活費も、サークルの会計も",
     note: undefined,
     children: (
       <div className="flex flex-col gap-3">
