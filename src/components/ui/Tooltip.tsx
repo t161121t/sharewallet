@@ -40,7 +40,7 @@ export default function Tooltip({
     <span
       className="group/tooltip relative inline-flex"
       onKeyDown={(e) => {
-        if (e.key === "Escape" && !dismissed) setDismissed(true);
+        if (e.key === "Escape" && !e.nativeEvent.isComposing && !dismissed) setDismissed(true);
       }}
       onMouseLeave={() => setDismissed(false)}
       onBlur={() => setDismissed(false)}

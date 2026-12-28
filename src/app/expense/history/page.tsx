@@ -18,6 +18,8 @@ import MemberAvatar from "@/components/ui/MemberAvatar";
 import Modal from "@/components/ui/Modal";
 import StatCard from "@/components/ui/StatCard";
 import TextField from "@/components/ui/TextField";
+import FormField from "@/components/ui/FormField";
+import NumberInput from "@/components/ui/NumberInput";
 import { formatMonthDayWithWeekday, formatTime, formatYen } from "@/lib/format";
 import type { Group, ExpenseRecord } from "@/types";
 import {
@@ -284,7 +286,9 @@ export default function HistoryPage() {
           }}
         >
           <GenreSelect value={editCategory} onChange={setEditCategory} required />
-          <TextField label="金額" required type="number" inputMode="numeric" suffix="円" value={editAmount} onChange={setEditAmount} />
+          <FormField label="金額" htmlFor="edit-amount" required>
+            <NumberInput id="edit-amount" suffix="円" className="text-right tabular-nums" value={editAmount} onChange={setEditAmount} />
+          </FormField>
           <TextField label="使った日" required type="date" value={editDate} onChange={setEditDate} />
           <TextField label="メモ" optional value={editMemo} onChange={setEditMemo} />
         </form>

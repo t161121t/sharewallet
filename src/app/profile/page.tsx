@@ -1,5 +1,6 @@
 "use client";
 
+import { normalizeEmail } from "@/lib/halfWidth";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
@@ -120,7 +121,7 @@ export default function ProfilePage() {
       const payload: Partial<UserProfile> = {
         id: userId,
         name: name.trim(),
-        email: email.trim(),
+        email: normalizeEmail(email),
         color,
       };
       if (avatarDirty) {

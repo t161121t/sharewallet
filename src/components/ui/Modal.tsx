@@ -46,6 +46,8 @@ export default function Modal({ open, onClose, title, description, footer, child
     (firstField ?? panel)?.focus();
 
     const onKeyDown = (e: KeyboardEvent) => {
+      // 日本語入力の変換中のEscは「変換の取り消し」なので、モーダルは閉じない
+      if (e.isComposing || e.keyCode === 229) return;
       if (e.key === "Escape") {
         e.preventDefault();
         onCloseRef.current();
