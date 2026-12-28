@@ -1,6 +1,6 @@
 "use client";
 
-import { cloneElement, isValidElement, useId, type ReactElement, type ReactNode } from "react";
+import { cloneElement, isValidElement, useId, useState, type ReactElement, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
 type TooltipProps = {
@@ -20,7 +20,7 @@ type TooltipProps = {
 
 /**
  * マウスを乗せた時・キーボードでフォーカスした時に出る小さな吹き出し。
- * 表示の切り替えはCSSで行う。
+ * 表示の切り替えはCSSで行う。Escキーで閉じられる。
  */
 export default function Tooltip({
   content,
@@ -31,11 +31,20 @@ export default function Tooltip({
   className,
 }: TooltipProps) {
   const id = useId();
+  // Escキーで一時的に隠す(マウスが離れる・フォーカスが外れると元に戻る)
+  const [dismissed, setDismissed] = useState(false);
   const trigger =
     describe && isValidElement(children) ? cloneElement(children, { "aria-describedby": id }) : children;
 
   return (
-    <span className="group/tooltip relative inline-flex">
+    <span
+      className="group/tooltip relative inline-flex"
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && !dismissed) setDismissed(true);
+      }}
+      onMouseLeave={() => setDismissed(false)}
+      onBlur={() => setDismissed(false)}
+    >
       {trigger}
       <span
         id={describe ? id : undefined}
@@ -51,6 +60,7 @@ export default function Tooltip({
           align === "center" && "left-1/2 -translate-x-1/2",
           align === "start" && "left-0",
           align === "end" && "right-0",
+          dismissed && "!invisible !opacity-0",
           className,
         )}
       >

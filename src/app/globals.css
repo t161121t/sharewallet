@@ -48,6 +48,17 @@
 
 html {
   color-scheme: light;
+  /* キーボードでフォーカスを移したとき、スマホの固定ヘッダー(56px)に隠れないようにする */
+  scroll-padding-top: 4.5rem;
+}
+
+/*
+ * キーボード操作時のフォーカス表示(マウスクリック時は出ない)。
+ * 個別にフォーカス表示を持たない要素(リンク・カレンダーの日付など)もこれで見えるようにする。
+ */
+:focus-visible {
+  outline: 2px solid var(--color-primary-500);
+  outline-offset: 2px;
 }
 
 body {

@@ -207,81 +207,97 @@ export default function ProfilePage() {
       />
 
       <div className="max-w-3xl space-y-4">
-        <Card
-          title="プロフィール"
-          footer={
-            <Button onClick={handleSave} loading={saving}>
-              変更を保存
-            </Button>
-          }
+        <form
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            void handleSave();
+          }}
         >
-          <div className="space-y-5">
-            <FormField label="写真" optional>
-              <ImagePicker
-                preview={<MemberAvatar name={name || "?"} color={color} avatarUrl={avatarUrl} size={64} />}
-                hasImage={Boolean(avatarUrl)}
-                onChange={handleAvatarChange}
-              />
-            </FormField>
+          <Card
+            title="プロフィール"
+            footer={
+              <Button type="submit" loading={saving}>
+                変更を保存
+              </Button>
+            }
+          >
+            <div className="space-y-5">
+              <FormField label="写真" optional>
+                <ImagePicker
+                  preview={<MemberAvatar name={name || "?"} color={color} avatarUrl={avatarUrl} size={64} />}
+                  hasImage={Boolean(avatarUrl)}
+                  onChange={handleAvatarChange}
+                />
+              </FormField>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <TextField label="名前" required placeholder="名前を入力" value={name} onChange={setName} />
+                <TextField
+                  label="メールアドレス"
+                  required
+                  type="email"
+                  placeholder="example@example.com"
+                  value={email}
+                  onChange={setEmail}
+                />
+              </div>
+              <FormField label="アイコンの色">
+                <ColorPalette value={color} onChange={setColor} colors={AVATAR_COLORS} aria-label="アイコンの色" />
+              </FormField>
+            </div>
+          </Card>
+        </form>
+
+        <form
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            void handleChangePassword();
+          }}
+        >
+          <Card
+            title="パスワード変更"
+            footer={
+              <Button type="submit" loading={changingPassword}>
+                パスワードを変更
+              </Button>
+            }
+          >
             <div className="grid gap-4 sm:grid-cols-2">
-              <TextField label="名前" required placeholder="名前を入力" value={name} onChange={setName} />
               <TextField
-                label="メールアドレス"
+                className="sm:col-span-2"
+                label="現在のパスワード"
                 required
-                type="email"
-                placeholder="example@example.com"
-                value={email}
-                onChange={setEmail}
+                type="password"
+                autoComplete="current-password"
+                placeholder="現在のパスワードを入力"
+                value={currentPassword}
+                onChange={setCurrentPassword}
+                disabled={changingPassword}
+              />
+              <TextField
+                label="新しいパスワード"
+                required
+                type="password"
+                autoComplete="new-password"
+                placeholder={`${MIN_PASSWORD_LENGTH}文字以上で入力`}
+                value={newPassword}
+                onChange={setNewPassword}
+                disabled={changingPassword}
+              />
+              <TextField
+                label="新しいパスワード（確認）"
+                required
+                type="password"
+                autoComplete="new-password"
+                placeholder="もう一度入力"
+                value={confirmPassword}
+                onChange={setConfirmPassword}
+                disabled={changingPassword}
               />
             </div>
-            <FormField label="アイコンの色">
-              <ColorPalette value={color} onChange={setColor} colors={AVATAR_COLORS} aria-label="アイコンの色" />
-            </FormField>
-          </div>
-        </Card>
-
-        <Card
-          title="パスワード変更"
-          footer={
-            <Button onClick={handleChangePassword} loading={changingPassword}>
-              パスワードを変更
-            </Button>
-          }
-        >
-          <div className="grid gap-4 sm:grid-cols-2">
-            <TextField
-              className="sm:col-span-2"
-              label="現在のパスワード"
-              required
-              type="password"
-              autoComplete="current-password"
-              placeholder="現在のパスワードを入力"
-              value={currentPassword}
-              onChange={setCurrentPassword}
-              disabled={changingPassword}
-            />
-            <TextField
-              label="新しいパスワード"
-              required
-              type="password"
-              autoComplete="new-password"
-              placeholder={`${MIN_PASSWORD_LENGTH}文字以上で入力`}
-              value={newPassword}
-              onChange={setNewPassword}
-              disabled={changingPassword}
-            />
-            <TextField
-              label="新しいパスワード（確認）"
-              required
-              type="password"
-              autoComplete="new-password"
-              placeholder="もう一度入力"
-              value={confirmPassword}
-              onChange={setConfirmPassword}
-              disabled={changingPassword}
-            />
-          </div>
-        </Card>
+          </Card>
+        </form>
       </div>
     </AppShell>
   );

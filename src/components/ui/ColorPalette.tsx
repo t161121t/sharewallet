@@ -28,13 +28,33 @@ type ColorPaletteProps = {
 
 /** 色を1つ選ぶパレット(グループのテーマカラー・アイコン色) */
 export default function ColorPalette({ value, onChange, colors = PALETTE, ...rest }: ColorPaletteProps) {
+  const activeIndex = Math.max(
+    0,
+    colors.findIndex((p) => p.color.toLowerCase() === value.toLowerCase()),
+  );
+
+  // ラジオボタンの標準的な操作: 矢印キーで選択を移動し、Tabではグループ全体を1回で抜ける
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const keys: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+    let next: number | null = null;
+    if (e.key in keys) next = (activeIndex + keys[e.key] + colors.length) % colors.length;
+    else if (e.key === "Home") next = 0;
+    else if (e.key === "End") next = colors.length - 1;
+    if (next === null) return;
+    e.preventDefault();
+    onChange(colors[next].color);
+    const buttons = e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]');
+    buttons[next]?.focus();
+  };
+
   return (
     <div
       role="radiogroup"
       aria-label={rest["aria-label"] ?? "色を選択"}
       className="flex flex-wrap gap-2"
+      onKeyDown={handleKeyDown}
     >
-      {colors.map((p) => {
+      {colors.map((p, index) => {
         const active = value.toLowerCase() === p.color.toLowerCase();
         return (
           <button
@@ -42,6 +62,7 @@ export default function ColorPalette({ value, onChange, colors = PALETTE, ...res
             type="button"
             role="radio"
             aria-checked={active}
+            tabIndex={index === activeIndex ? 0 : -1}
             aria-label={p.label}
             title={p.label}
             onClick={() => onChange(p.color)}

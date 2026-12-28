@@ -162,28 +162,36 @@ export default function GroupSettingsPage() {
       />
 
       <div className="max-w-3xl space-y-4">
-        <Card
-          title="基本情報"
-          footer={
-            <Button onClick={handleSave} loading={loading}>
-              変更を保存
-            </Button>
-          }
+        <form
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            void handleSave();
+          }}
         >
-          <div className="space-y-5">
-            <TextField label="グループ名" required value={name} onChange={setName} />
-            <FormField label="グループアイコン" optional>
-              <ImagePicker
-                preview={<GroupAvatar name={name || "グループ"} color={color} iconUrl={iconUrl} size={56} />}
-                hasImage={Boolean(iconUrl)}
-                onChange={setIconUrl}
-              />
-            </FormField>
-            <FormField label="テーマカラー">
-              <ColorPalette value={color} onChange={setColor} aria-label="テーマカラー" />
-            </FormField>
-          </div>
-        </Card>
+          <Card
+            title="基本情報"
+            footer={
+              <Button type="submit" loading={loading}>
+                変更を保存
+              </Button>
+            }
+          >
+            <div className="space-y-5">
+              <TextField label="グループ名" required value={name} onChange={setName} />
+              <FormField label="グループアイコン" optional>
+                <ImagePicker
+                  preview={<GroupAvatar name={name || "グループ"} color={color} iconUrl={iconUrl} size={56} />}
+                  hasImage={Boolean(iconUrl)}
+                  onChange={setIconUrl}
+                />
+              </FormField>
+              <FormField label="テーマカラー">
+                <ColorPalette value={color} onChange={setColor} aria-label="テーマカラー" />
+              </FormField>
+            </div>
+          </Card>
+        </form>
 
         <Card
           padding="none"
