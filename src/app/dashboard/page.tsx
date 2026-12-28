@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CalendarX2, Plus } from "lucide-react";
 import AppShell from "@/components/layout/AppShell";
@@ -12,7 +12,7 @@ import Card from "@/components/ui/Card";
 import CategoryIconTile from "@/components/ui/CategoryIconTile";
 import EmptyState from "@/components/ui/EmptyState";
 import { List, ListItem } from "@/components/ui/List";
-import MonthNavigator, { type YearMonth } from "@/components/ui/MonthNavigator";
+import MonthNavigator, { shiftMonth, type YearMonth } from "@/components/ui/MonthNavigator";
 import StatCard from "@/components/ui/StatCard";
 import { cn } from "@/lib/cn";
 import { WEEKDAYS, formatYen } from "@/lib/format";
@@ -55,6 +55,38 @@ export default function DashboardPage() {
   const daysInMonth = new Date(period.year, period.month, 0).getDate();
   const calendarCells = Array.from({ length: firstWeekday + daysInMonth }, (_, index) => index < firstWeekday ? null : index - firstWeekday + 1);
 
+  const calendarRef = useRef<HTMLDivElement>(null);
+  const selectedDayNumber = selectedDate?.startsWith(toDateKey(period.year, period.month, 1).slice(0, 8))
+    ? Number(selectedDate.slice(-2))
+    : null;
+  // Tabキーで入るのは「選択中の日(無ければ1日)」の1つだけにして、日付間は矢印キーで移動する
+  const focusableDay = selectedDayNumber ?? 1;
+
+  const moveToDay = (day: number) => {
+    setSelectedDate(toDateKey(period.year, period.month, day));
+    // 再描画後に、新しく選んだ日のボタンへフォーカスを移す
+    requestAnimationFrame(() => {
+      calendarRef.current?.querySelector<HTMLButtonElement>(`[data-day="${day}"]`)?.focus();
+    });
+  };
+
+  const handleCalendarKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, day: number) => {
+    const offsets: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
+    if (e.key in offsets) {
+      e.preventDefault();
+      moveToDay(Math.min(daysInMonth, Math.max(1, day + offsets[e.key])));
+    } else if (e.key === "Home") {
+      e.preventDefault();
+      moveToDay(1);
+    } else if (e.key === "End") {
+      e.preventDefault();
+      moveToDay(daysInMonth);
+    } else if (e.key === "PageUp" || e.key === "PageDown") {
+      e.preventDefault();
+      setPeriod((current) => shiftMonth(current, e.key === "PageUp" ? -1 : 1));
+    }
+  };
+
   if (loading && !calendar) return <RouteLoading text="カレンダーを読み込み中..." withShell />;
 
   const monthExpenseCount = calendar?.days.reduce((sum, day) => sum + day.expenseCount, 0) ?? 0;
@@ -92,7 +124,7 @@ export default function DashboardPage() {
           </div>
 
           <div className="grid gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
-            <Card>
+            <Card title="カレンダー" info="矢印キーで日付を移動、PageUp / PageDown で前後の月に切り替えられます">
               <div className="grid grid-cols-7 text-center text-xs font-bold text-slate-500">
                 {WEEKDAYS.map((weekday, index) => (
                   <span key={weekday} className={index === 0 ? "text-red-500" : index === 6 ? "text-blue-600" : ""}>
@@ -100,7 +132,7 @@ export default function DashboardPage() {
                   </span>
                 ))}
               </div>
-              <div className="mt-2 grid grid-cols-7 gap-1">
+              <div ref={calendarRef} className="mt-2 grid grid-cols-7 gap-1">
                 {calendarCells.map((day, index) => {
                   if (!day) return <div key={`empty-${index}`} className="h-12" />;
                   const date = toDateKey(period.year, period.month, day);
@@ -111,7 +143,10 @@ export default function DashboardPage() {
                     <button
                       key={date}
                       type="button"
+                      data-day={day}
+                      tabIndex={day === focusableDay ? 0 : -1}
                       onClick={() => setSelectedDate(date)}
+                      onKeyDown={(e) => handleCalendarKeyDown(e, day)}
                       aria-pressed={isSelected}
                       aria-label={`${period.month}月${day}日${record ? `、支出${record.expenseCount}件` : ""}`}
                       className={cn(

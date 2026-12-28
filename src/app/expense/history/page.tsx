@@ -268,18 +268,26 @@ export default function HistoryPage() {
             <Button variant="outline" onClick={() => setEditing(null)}>
               キャンセル
             </Button>
-            <Button onClick={saveEdit} loading={savingEdit}>
+            <Button type="submit" form="edit-expense-form" loading={savingEdit}>
               変更を保存
             </Button>
           </>
         }
       >
-        <div className="flex flex-col gap-4">
+        <form
+          id="edit-expense-form"
+          noValidate
+          className="flex flex-col gap-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void saveEdit();
+          }}
+        >
           <GenreSelect value={editCategory} onChange={setEditCategory} required />
           <TextField label="金額" required type="number" inputMode="numeric" suffix="円" value={editAmount} onChange={setEditAmount} />
           <TextField label="使った日" required type="date" value={editDate} onChange={setEditDate} />
           <TextField label="メモ" optional value={editMemo} onChange={setEditMemo} />
-        </div>
+        </form>
       </Modal>
     </AppShell>
   );

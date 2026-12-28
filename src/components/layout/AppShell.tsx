@@ -14,6 +14,13 @@ import TopBar from "./TopBar";
 export default function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-dvh bg-canvas">
+      {/* キーボード利用者がメニューを飛ばして本文へ移動するためのリンク(フォーカス時だけ表示) */}
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[70] focus:rounded-[var(--radius-control)] focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-primary-700 focus:shadow-[var(--shadow-overlay)]"
+      >
+        本文へスキップ
+      </a>
       <Sidebar />
       <div className="lg:pl-60">
         <header className="sticky top-0 z-30 flex h-14 items-center bg-primary-900 px-4 lg:hidden">
@@ -22,7 +29,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
           </Link>
         </header>
         <TopBar />
-        <main className="mx-auto w-full max-w-5xl px-4 pb-28 pt-5 sm:px-6 lg:px-8 lg:pb-12 lg:pt-6">{children}</main>
+        <main id="main-content" tabIndex={-1} className="mx-auto outline-none w-full max-w-5xl px-4 pb-28 pt-5 sm:px-6 lg:px-8 lg:pb-12 lg:pt-6">{children}</main>
       </div>
       <BottomNav />
     </div>
