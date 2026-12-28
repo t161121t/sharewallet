@@ -1,5 +1,6 @@
 "use client";
 
+import { normalizeEmail } from "@/lib/halfWidth";
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import toast from "react-hot-toast";
@@ -131,7 +132,7 @@ export default function GroupSettingsPage() {
   const handleInvite = async () => {
     if (!inviteEmail.trim()) return;
     try {
-      await addMember(groupId, inviteEmail.trim());
+      await addMember(groupId, normalizeEmail(inviteEmail));
       toast.success("メンバーを追加しました");
       setInviteEmail("");
       await refresh();

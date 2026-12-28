@@ -1,5 +1,6 @@
 "use client";
 
+import { normalizeEmail } from "@/lib/halfWidth";
 import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -32,7 +33,7 @@ function LoginForm() {
 
     setLoading(true);
     try {
-      await login(email, password);
+      await login(normalizeEmail(email), password);
       toast.success("ログインしました");
       const redirect = searchParams.get("redirect");
       router.push(redirect ?? "/dashboard");

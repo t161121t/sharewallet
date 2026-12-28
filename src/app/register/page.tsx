@@ -1,5 +1,6 @@
 "use client";
 
+import { normalizeEmail } from "@/lib/halfWidth";
 import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -46,7 +47,7 @@ function RegisterForm() {
 
     setLoading(true);
     try {
-      await register(name, email, password);
+      await register(name, normalizeEmail(email), password);
       toast.success("登録が完了しました。ログインしてください。");
       const redirect = searchParams.get("redirect");
       router.push(redirect ? `/login?redirect=${encodeURIComponent(redirect)}` : "/login");

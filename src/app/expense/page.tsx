@@ -15,6 +15,7 @@ import FormField from "@/components/ui/FormField";
 import GenreSelect from "@/components/ui/GenreSelect";
 import GroupAvatar from "@/components/ui/GroupAvatar";
 import Input from "@/components/ui/Input";
+import NumberInput from "@/components/ui/NumberInput";
 import MemberAvatar from "@/components/ui/MemberAvatar";
 import Select from "@/components/ui/Select";
 import Spinner from "@/components/ui/Spinner";
@@ -328,14 +329,13 @@ export default function ExpensePage() {
             <fieldset disabled={isFormDisabled} className="grid gap-4 disabled:opacity-60 sm:grid-cols-2">
               <GenreSelect value={genre} onChange={setGenre} required />
               <FormField label="金額" htmlFor={`${fieldId}-amount`} required>
-                <Input
+                <NumberInput
                   id={`${fieldId}-amount`}
-                  inputMode="numeric"
                   placeholder="0"
                   suffix="円"
                   className="text-right tabular-nums"
-                  value={amount === "" ? "" : Number(amount).toLocaleString("ja-JP")}
-                  onChange={(e) => setAmount(e.target.value.replace(/[^\d]/g, ""))}
+                  value={amount}
+                  onChange={setAmount}
                   aria-label="使った金額を入力"
                 />
               </FormField>
