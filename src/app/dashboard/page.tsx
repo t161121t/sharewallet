@@ -7,6 +7,7 @@ import AppShell from "@/components/layout/AppShell";
 import PageHeader from "@/components/layout/PageHeader";
 import RouteLoading from "@/components/layout/RouteLoading";
 import Alert from "@/components/ui/Alert";
+import BalanceCard from "@/components/ui/BalanceCard";
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import CategoryIconTile from "@/components/ui/CategoryIconTile";
@@ -16,8 +17,19 @@ import MonthNavigator, { shiftMonth, type YearMonth } from "@/components/ui/Mont
 import StatCard from "@/components/ui/StatCard";
 import { cn } from "@/lib/cn";
 import { WEEKDAYS, formatYen } from "@/lib/format";
-import { getDashboardCalendar, getDashboardSummary, isAuthenticated } from "@/lib/apiClient";
-import type { DashboardCalendar, DashboardSummary } from "@/types";
+import {
+  getCachedUser,
+  getDashboardCalendar,
+  getDashboardSummary,
+  getExpenses,
+  getGroups,
+  getMe,
+  getSelectedGroupId,
+  getSettlement,
+  isAuthenticated,
+} from "@/lib/apiClient";
+import { getMyBalance, type MyBalance } from "@/lib/myBalance";
+import type { DashboardCalendar, DashboardSummary, ExpenseRecord, Group } from "@/types";
 
 function toDateKey(year: number, month: number, day: number) {
   return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
@@ -32,6 +44,40 @@ export default function DashboardPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  // 「あなたの精算」カード用。月の切り替えとは無関係なので別に取得する
+  const [balanceGroup, setBalanceGroup] = useState<Group | null>(null);
+  const [myBalance, setMyBalance] = useState<MyBalance | undefined>(undefined);
+  const [noGroup, setNoGroup] = useState(false);
+  const [myUserId, setMyUserId] = useState<string | null>(null);
+  // 2人グループのときだけ使う(今月どちらがいくら立て替えたかの比較)
+  const [pairExpenses, setPairExpenses] = useState<ExpenseRecord[] | null>(null);
+
+  useEffect(() => {
+    if (!isAuthenticated()) return;
+    let isCurrent = true;
+    (async () => {
+      const groups = await getGroups();
+      if (!isCurrent) return;
+      if (groups.length === 0) { setNoGroup(true); return; }
+      const savedId = getSelectedGroupId();
+      const target = groups.find((g) => g.id === savedId) ?? groups[0];
+      const isPair = target.members.length === 2;
+      const [settlement, userId, expenses] = await Promise.all([
+        getSettlement(target.id),
+        getCachedUser()?.id ?? getMe().then((me) => me.id),
+        isPair ? getExpenses(target.id) : Promise.resolve(null),
+      ]);
+      if (!isCurrent) return;
+      setBalanceGroup(target);
+      setMyUserId(userId);
+      setMyBalance(getMyBalance(settlement, userId));
+      setPairExpenses(expenses);
+    })().catch(() => {
+      // 精算カードが取れなくても、ホーム本体(カレンダー)は使えるようにする
+    });
+    return () => { isCurrent = false; };
+  }, [reloadKey]);
 
   useEffect(() => {
     if (!isAuthenticated()) { router.replace("/login"); return; }
@@ -47,7 +93,30 @@ export default function DashboardPage() {
       .catch(() => { if (isCurrent) setError("支出の取得に失敗しました。もう一度お試しください。"); })
       .finally(() => { if (isCurrent) setLoading(false); });
     return () => { isCurrent = false; };
-  }, [period, router]);
+  }, [period, router, reloadKey]);
+
+  // 2人グループ: 表示中の月に、それぞれが立て替えた合計(自分を先頭にする)
+  const paidComparison = useMemo(() => {
+    if (!balanceGroup || !pairExpenses || !myUserId || balanceGroup.members.length !== 2) return undefined;
+    const inMonth = pairExpenses.filter((e) => {
+      const d = new Date(e.date);
+      return d.getFullYear() === period.year && d.getMonth() + 1 === period.month;
+    });
+    const ordered = [
+      ...balanceGroup.members.filter((m) => m.id === myUserId),
+      ...balanceGroup.members.filter((m) => m.id !== myUserId),
+    ];
+    return {
+      caption: `${period.month}月の立て替え`,
+      people: ordered.map((m) => ({
+        id: m.id,
+        name: m.id === myUserId ? "あなた" : m.name,
+        color: m.color,
+        avatarUrl: m.avatarUrl,
+        amount: inMonth.filter((e) => e.memberId === m.id).reduce((sum, e) => sum + e.amount, 0),
+      })),
+    };
+  }, [balanceGroup, pairExpenses, myUserId, period]);
 
   const daysByDate = useMemo(() => new Map(calendar?.days.map((day) => [day.date, day]) ?? []), [calendar]);
   const selectedDay = selectedDate ? daysByDate.get(selectedDate) : undefined;
@@ -89,8 +158,6 @@ export default function DashboardPage() {
 
   if (loading && !calendar) return <RouteLoading text="カレンダーを読み込み中..." withShell />;
 
-  const monthExpenseCount = calendar?.days.reduce((sum, day) => sum + day.expenseCount, 0) ?? 0;
-  const activeDays = calendar?.days.length ?? 0;
 
   return (
     <AppShell>
@@ -107,20 +174,28 @@ export default function DashboardPage() {
       />
 
       {error ? (
-        <Alert tone="danger">{error}</Alert>
+        <Alert tone="danger">
+          <p>{error}</p>
+          <Button size="sm" variant="outline" className="mt-2" onClick={() => setReloadKey((k) => k + 1)}>
+            再読み込み
+          </Button>
+        </Alert>
       ) : (
         <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <BalanceCard
+              myBalance={myBalance}
+              noGroup={noGroup}
+              groupName={balanceGroup?.name}
+              href={balanceGroup ? `/groups/${balanceGroup.id}/settlement` : undefined}
+              paidComparison={paidComparison}
+            />
             <StatCard
-              emphasis
-              className="col-span-2 lg:col-span-1"
-              label={`${period.month}月の支出`}
+              label={`${period.month}月のあなたの支出`}
               info="負担割合をもとに計算した、あなたの負担額"
               value={formatYen(summary?.totalPersonalAmount ?? 0)}
               sub={`先月 ${formatYen(summary?.previousMonthTotalPersonalAmount ?? 0)}`}
             />
-            <StatCard label="件数" value={`${monthExpenseCount}件`} />
-            <StatCard label="記録した日" value={`${activeDays}日`} />
           </div>
 
           <div className="grid gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
@@ -182,8 +257,11 @@ export default function DashboardPage() {
               description={selectedDay ? `${selectedDay.expenseCount}件の支出` : undefined}
               actions={
                 selectedDay ? (
-                  <span className="text-base font-bold tabular-nums text-slate-900">
-                    {formatYen(selectedDay.totalPersonalAmount)}
+                  <span className="text-right">
+                    <span className="block text-[11px] font-bold text-slate-500">あなたの負担</span>
+                    <span className="block text-base font-bold tabular-nums text-slate-900">
+                      {formatYen(selectedDay.totalPersonalAmount)}
+                    </span>
                   </span>
                 ) : undefined
               }
