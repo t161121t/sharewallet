@@ -1,35 +1,32 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import BottomNav from "@/components/layout/BottomNav";
-import Header from "@/components/layout/Header";
-import PageTransition from "@/components/layout/PageTransition";
+import { CalendarX2, Plus } from "lucide-react";
+import AppShell from "@/components/layout/AppShell";
+import PageHeader from "@/components/layout/PageHeader";
 import RouteLoading from "@/components/layout/RouteLoading";
-import ScreenContainer from "@/components/layout/ScreenContainer";
-import CategoryIcon from "@/components/icons/CategoryIcon";
+import Alert from "@/components/ui/Alert";
+import Button from "@/components/ui/Button";
+import Card from "@/components/ui/Card";
+import CategoryIconTile from "@/components/ui/CategoryIconTile";
+import EmptyState from "@/components/ui/EmptyState";
+import { List, ListItem } from "@/components/ui/List";
+import MonthNavigator, { type YearMonth } from "@/components/ui/MonthNavigator";
+import StatCard from "@/components/ui/StatCard";
+import { cn } from "@/lib/cn";
+import { WEEKDAYS, formatYen } from "@/lib/format";
 import { getDashboardCalendar, getDashboardSummary, isAuthenticated } from "@/lib/apiClient";
-import type { CategoryName, DashboardCalendar, DashboardSummary } from "@/types";
+import type { DashboardCalendar, DashboardSummary } from "@/types";
 
-const CATEGORY_COLORS: Record<CategoryName, string> = {
-  貯金: "#22c55e", 住居: "#f97316", 交通: "#38bdf8", 食費: "#ef4444", 娯楽: "#8b5cf6",
-  医療: "#ec4899", 日用品: "#f59e0b", 通信: "#06b6d4", 美容: "#e879f9", 教育: "#6366f1", その他: "#94a3b8",
-};
-const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
-
-function formatYen(amount: number) { return `¥${amount.toLocaleString()}`; }
-function monthLabel(year: number, month: number) { return `${year}年${month}月`; }
-function toDateKey(year: number, month: number, day: number) { return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`; }
-function shiftMonth(year: number, month: number, offset: number) {
-  const date = new Date(year, month - 1 + offset, 1);
-  return { year: date.getFullYear(), month: date.getMonth() + 1 };
+function toDateKey(year: number, month: number, day: number) {
+  return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
 
 export default function DashboardPage() {
   const router = useRouter();
   const now = new Date();
-  const [period, setPeriod] = useState({ year: now.getFullYear(), month: now.getMonth() + 1 });
+  const [period, setPeriod] = useState<YearMonth>({ year: now.getFullYear(), month: now.getMonth() + 1 });
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [calendar, setCalendar] = useState<DashboardCalendar | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -58,43 +55,136 @@ export default function DashboardPage() {
   const daysInMonth = new Date(period.year, period.month, 0).getDate();
   const calendarCells = Array.from({ length: firstWeekday + daysInMonth }, (_, index) => index < firstWeekday ? null : index - firstWeekday + 1);
 
-  if (loading && !calendar) return <RouteLoading text="カレンダーを読み込み中..." withBottomNav />;
+  if (loading && !calendar) return <RouteLoading text="カレンダーを読み込み中..." withShell />;
+
+  const monthExpenseCount = calendar?.days.reduce((sum, day) => sum + day.expenseCount, 0) ?? 0;
+  const activeDays = calendar?.days.length ?? 0;
+
   return (
-    <ScreenContainer header={<Header title="ホーム" large />}>
-      <PageTransition className="w-full flex-1 pb-28">
-        <section className="mb-5 flex items-center justify-between">
-          <div>
-            <h1 className="text-3xl font-extrabold tracking-tight text-[#2d2a26] dark:text-[#eae7e1]">{monthLabel(period.year, period.month)}</h1>
-            <p className="mt-2 text-sm text-[#7a756d] dark:text-[#9e9a93]">今月のあなたの支出</p>
-            <p className="text-4xl font-extrabold tabular-nums text-[#2d2a26] dark:text-[#eae7e1]">{formatYen(summary?.totalPersonalAmount ?? 0)}</p>
+    <AppShell>
+      <PageHeader
+        title="ホーム"
+        actions={
+          <>
+            <MonthNavigator value={period} onChange={setPeriod} />
+            <Button href="/expense" leftIcon={<Plus size={16} />} className="hidden sm:inline-flex lg:hidden">
+              支出を入力
+            </Button>
+          </>
+        }
+      />
+
+      {error ? (
+        <Alert tone="danger">{error}</Alert>
+      ) : (
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+            <StatCard
+              emphasis
+              className="col-span-2 lg:col-span-1"
+              label={`${period.month}月の支出`}
+              info="負担割合をもとに計算した、あなたの負担額"
+              value={formatYen(summary?.totalPersonalAmount ?? 0)}
+              sub={`先月 ${formatYen(summary?.previousMonthTotalPersonalAmount ?? 0)}`}
+            />
+            <StatCard label="件数" value={`${monthExpenseCount}件`} />
+            <StatCard label="記録した日" value={`${activeDays}日`} />
           </div>
-          <div className="flex items-center gap-1 self-start pt-2">
-            <button aria-label="前の月" type="button" onClick={() => setPeriod((current) => shiftMonth(current.year, current.month, -1))} className="grid h-10 w-10 place-items-center rounded-full text-2xl text-[#7a756d] hover:bg-[#f0ece6] dark:hover:bg-[#2b2926]">‹</button>
-            <button aria-label="次の月" type="button" onClick={() => setPeriod((current) => shiftMonth(current.year, current.month, 1))} className="grid h-10 w-10 place-items-center rounded-full text-2xl text-[#7a756d] hover:bg-[#f0ece6] dark:hover:bg-[#2b2926]">›</button>
+
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+            <Card>
+              <div className="grid grid-cols-7 text-center text-xs font-bold text-slate-500">
+                {WEEKDAYS.map((weekday, index) => (
+                  <span key={weekday} className={index === 0 ? "text-red-500" : index === 6 ? "text-blue-600" : ""}>
+                    {weekday}
+                  </span>
+                ))}
+              </div>
+              <div className="mt-2 grid grid-cols-7 gap-1">
+                {calendarCells.map((day, index) => {
+                  if (!day) return <div key={`empty-${index}`} className="h-12" />;
+                  const date = toDateKey(period.year, period.month, day);
+                  const record = daysByDate.get(date);
+                  const isSelected = selectedDate === date;
+                  const weekday = (firstWeekday + day - 1) % 7;
+                  return (
+                    <button
+                      key={date}
+                      type="button"
+                      onClick={() => setSelectedDate(date)}
+                      aria-pressed={isSelected}
+                      aria-label={`${period.month}月${day}日${record ? `、支出${record.expenseCount}件` : ""}`}
+                      className={cn(
+                        "flex h-12 flex-col items-center justify-center rounded-[var(--radius-control)] border text-sm transition-colors",
+                        isSelected
+                          ? "border-primary bg-primary text-white"
+                          : "border-transparent hover:border-slate-200 hover:bg-slate-50",
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          "font-bold tabular-nums",
+                          !isSelected && (weekday === 0 ? "text-red-500" : weekday === 6 ? "text-blue-600" : "text-slate-800"),
+                        )}
+                      >
+                        {day}
+                      </span>
+                      <span
+                        className={cn(
+                          "mt-0.5 h-1 w-1 rounded-full",
+                          record ? (isSelected ? "bg-accent-400" : "bg-accent-500") : "bg-transparent",
+                        )}
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+            </Card>
+
+            <Card
+              padding="none"
+              title={selectedDay ? `${period.month}月${Number(selectedDay.date.slice(-2))}日の明細` : "明細"}
+              description={selectedDay ? `${selectedDay.expenseCount}件の支出` : undefined}
+              actions={
+                selectedDay ? (
+                  <span className="text-base font-bold tabular-nums text-slate-900">
+                    {formatYen(selectedDay.totalPersonalAmount)}
+                  </span>
+                ) : undefined
+              }
+              footer={
+                <Button href="/expense/history" variant="ghost" size="sm" className="text-primary-700">
+                  履歴をすべて見る
+                </Button>
+              }
+            >
+              {selectedDay ? (
+                <List>
+                  {selectedDay.expenses.map((expense) => (
+                    <ListItem
+                      key={expense.id}
+                      leading={<CategoryIconTile category={expense.category} />}
+                      title={expense.memo || expense.category}
+                      description={`${expense.category}・${expense.groupName}`}
+                      trailing={<span className="text-sm font-bold tabular-nums text-slate-900">{formatYen(expense.amount)}</span>}
+                    />
+                  ))}
+                </List>
+              ) : (
+                <EmptyState
+                  icon={<CalendarX2 size={22} />}
+                  title="この日の支出はありません"
+                  action={
+                    <Button href="/expense" size="sm" variant="secondary" leftIcon={<Plus size={14} />}>
+                      支出を入力
+                    </Button>
+                  }
+                />
+              )}
+            </Card>
           </div>
-        </section>
-        {error ? <div className="rounded-[var(--radius-card)] border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div> : <>
-          <section className="rounded-[var(--radius-card)] border border-[var(--color-separator)] bg-white p-4 shadow-sm dark:bg-[#1c1b19]">
-            <div className="mb-4 flex items-center justify-between"><h2 className="font-bold text-[#2d2a26] dark:text-[#eae7e1]">{period.month}月の記録</h2><span className="text-xs text-[#7a756d] dark:text-[#9e9a93]">{calendar?.days.reduce((sum, day) => sum + day.expenseCount, 0) ?? 0}件</span></div>
-            <div className="grid grid-cols-7 text-center text-xs font-semibold text-[#7a756d] dark:text-[#9e9a93]">{WEEKDAYS.map((weekday, index) => <span key={weekday} className={index === 0 ? "text-red-500" : index === 6 ? "text-[#c9a227]" : ""}>{weekday}</span>)}</div>
-            <div className="mt-2 grid grid-cols-7 gap-y-1">{calendarCells.map((day, index) => {
-              if (!day) return <div key={`empty-${index}`} className="h-12" />;
-              const date = toDateKey(period.year, period.month, day); const record = daysByDate.get(date); const isSelected = selectedDate === date; const weekday = (firstWeekday + day - 1) % 7;
-              return <button key={date} type="button" onClick={() => setSelectedDate(date)} className="flex h-12 flex-col items-center justify-center rounded-2xl transition-colors hover:bg-[#f6f2ea] dark:hover:bg-[#2b2926]" aria-pressed={isSelected}>
-                <span className={["grid h-8 w-8 place-items-center rounded-full text-sm font-semibold", isSelected ? "bg-primary text-white" : weekday === 0 ? "text-red-500" : weekday === 6 ? "text-[#c9a227]" : "text-[#2d2a26] dark:text-[#eae7e1]"].join(" ")}>{day}</span><span className={["mt-0.5 h-1.5 w-1.5 rounded-full", record ? "bg-primary" : "bg-transparent"].join(" ")} />
-              </button>;
-            })}</div>
-          </section>
-          <section className="mt-4 rounded-[var(--radius-card)] border border-[var(--color-separator)] bg-white p-4 shadow-sm dark:bg-[#1c1b19]">
-            {selectedDay ? <>
-              <div className="flex items-start justify-between gap-3 border-b border-[var(--color-separator)] pb-3"><div><h2 className="font-bold text-[#2d2a26] dark:text-[#eae7e1]">{period.month}月{Number(selectedDay.date.slice(-2))}日の明細</h2><p className="mt-0.5 text-xs text-[#7a756d] dark:text-[#9e9a93]">{selectedDay.expenseCount}件の支出</p></div><p className="text-lg font-extrabold tabular-nums text-[#2d2a26] dark:text-[#eae7e1]">{formatYen(selectedDay.totalPersonalAmount)}</p></div>
-              <div className="divide-y divide-[var(--color-separator)]">{selectedDay.expenses.map((expense) => <div key={expense.id} className="flex items-center gap-3 py-3"><span className="grid h-9 w-9 place-items-center rounded-xl" style={{ backgroundColor: `${CATEGORY_COLORS[expense.category]}20`, color: CATEGORY_COLORS[expense.category] }}><CategoryIcon category={expense.category} size={19} /></span><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-[#2d2a26] dark:text-[#eae7e1]">{expense.memo || expense.category}</p><p className="truncate text-xs text-[#7a756d] dark:text-[#9e9a93]">{expense.groupName}</p></div><p className="font-bold tabular-nums text-[#2d2a26] dark:text-[#eae7e1]">{formatYen(expense.amount)}</p></div>)}</div>
-              <Link href="/expense/history" className="mt-2 block text-right text-sm font-bold text-primary">すべての明細を見る ›</Link>
-            </> : <div className="py-5 text-center"><p className="font-semibold text-[#2d2a26] dark:text-[#eae7e1]">この日の支出はありません</p><p className="mt-1 text-sm text-[#7a756d] dark:text-[#9e9a93]">別の日を選ぶか、支出を入力してください。</p></div>}
-          </section>
-        </>}
-      </PageTransition>
-      <BottomNav />
-    </ScreenContainer>
+        </div>
+      )}
+    </AppShell>
   );
 }

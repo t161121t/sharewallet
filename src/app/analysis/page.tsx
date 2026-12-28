@@ -2,24 +2,28 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import BottomNav from "@/components/layout/BottomNav";
-import Header from "@/components/layout/Header";
-import PageTransition from "@/components/layout/PageTransition";
+import { ChartPie } from "lucide-react";
+import AppShell from "@/components/layout/AppShell";
+import PageHeader from "@/components/layout/PageHeader";
 import RouteLoading from "@/components/layout/RouteLoading";
-import ScreenContainer from "@/components/layout/ScreenContainer";
-import CategoryIcon from "@/components/icons/CategoryIcon";
+import Alert from "@/components/ui/Alert";
+import Badge from "@/components/ui/Badge";
+import Card from "@/components/ui/Card";
+import CategoryIconTile from "@/components/ui/CategoryIconTile";
+import EmptyState from "@/components/ui/EmptyState";
 import ExpensePieChart, { type ExpenseCategory } from "@/components/ui/ExpensePieChart";
+import MonthNavigator, { type YearMonth } from "@/components/ui/MonthNavigator";
+import StatCard from "@/components/ui/StatCard";
+import { categoryColor } from "@/lib/categories";
+import { cn } from "@/lib/cn";
+import { formatYen } from "@/lib/format";
 import { getDashboardSummary, getDashboardTrend, isAuthenticated } from "@/lib/apiClient";
-import type { CategoryName, DashboardSummary, DashboardTrend } from "@/types";
-
-const CATEGORY_COLORS: Record<CategoryName, string> = { 貯金: "#22c55e", 住居: "#f97316", 交通: "#38bdf8", 食費: "#ef4444", 娯楽: "#8b5cf6", 医療: "#ec4899", 日用品: "#f59e0b", 通信: "#06b6d4", 美容: "#e879f9", 教育: "#6366f1", その他: "#94a3b8" };
-function formatYen(amount: number) { return `¥${amount.toLocaleString()}`; }
-function shiftMonth(year: number, month: number, offset: number) { const date = new Date(year, month - 1 + offset, 1); return { year: date.getFullYear(), month: date.getMonth() + 1 }; }
+import type { DashboardSummary, DashboardTrend } from "@/types";
 
 export default function AnalysisPage() {
   const router = useRouter();
   const now = new Date();
-  const [period, setPeriod] = useState({ year: now.getFullYear(), month: now.getMonth() + 1 });
+  const [period, setPeriod] = useState<YearMonth>({ year: now.getFullYear(), month: now.getMonth() + 1 });
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [trend, setTrend] = useState<DashboardTrend | null>(null);
   const [loading, setLoading] = useState(true);
@@ -44,16 +48,112 @@ export default function AnalysisPage() {
   const pieData: ExpenseCategory[] = (summary?.byCategory ?? []).map((item) => ({
     name: item.category,
     value: item.amount,
-    color: CATEGORY_COLORS[item.category],
+    color: categoryColor(item.category),
   }));
-  if (loading && !summary) return <RouteLoading text="分析を読み込み中..." withBottomNav />;
+  if (loading && !summary) return <RouteLoading text="分析を読み込み中..." withShell />;
 
-  return <ScreenContainer header={<Header title="分析" large />}><PageTransition className="w-full flex-1 pb-28">
-    <div className="flex items-start justify-between pb-3"><p className="text-sm text-[#7a756d] dark:text-[#9e9a93]">支出の流れを、月ごとに確認。</p><div className="flex gap-1"><button aria-label="前の月" type="button" onClick={() => setPeriod((current) => shiftMonth(current.year, current.month, -1))} className="grid h-10 w-10 place-items-center rounded-full text-2xl text-[#7a756d] hover:bg-[#f0ece6] dark:hover:bg-[#2b2926]">‹</button><button aria-label="次の月" type="button" onClick={() => setPeriod((current) => shiftMonth(current.year, current.month, 1))} className="grid h-10 w-10 place-items-center rounded-full text-2xl text-[#7a756d] hover:bg-[#f0ece6] dark:hover:bg-[#2b2926]">›</button></div></div>
-    {error ? <div className="rounded-[var(--radius-card)] border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div> : <div className="space-y-4">
-      <section className="rounded-[var(--radius-card)] border border-[var(--color-separator)] bg-white p-5 shadow-sm dark:bg-[#1c1b19]"><p className="text-sm font-semibold text-[#7a756d] dark:text-[#9e9a93]">{period.year}年{period.month}月の支出</p><div className="mt-1 flex items-end justify-between gap-3"><p className="text-4xl font-extrabold tabular-nums text-[#2d2a26] dark:text-[#eae7e1]">{formatYen(summary?.totalPersonalAmount ?? 0)}</p>{mom !== null && <span className={["mb-1 rounded-full px-3 py-1 text-xs font-bold", mom > 0 ? "bg-red-50 text-red-600" : "bg-emerald-50 text-emerald-700"].join(" ")}>先月比 {mom > 0 ? "+" : ""}{mom.toFixed(1)}%</span>}</div><p className="mt-2 text-xs text-[#7a756d] dark:text-[#9e9a93]">先月 {formatYen(summary?.previousMonthTotalPersonalAmount ?? 0)}</p></section>
-      <section className="rounded-[var(--radius-card)] border border-[var(--color-separator)] bg-white p-5 shadow-sm dark:bg-[#1c1b19]"><h2 className="font-bold text-[#2d2a26] dark:text-[#eae7e1]">カテゴリ別</h2>{summary?.byCategory.length ? <><ExpensePieChart size={220} data={pieData} /><div className="mt-4 space-y-4">{summary.byCategory.slice(0, 5).map((item) => { const color = CATEGORY_COLORS[item.category]; const ratio = summary.totalPersonalAmount ? (item.amount / summary.totalPersonalAmount) * 100 : 0; return <div key={item.category}><div className="flex items-center gap-2 text-sm"><CategoryIcon category={item.category} size={17} style={{ color }} /><span className="flex-1 font-semibold text-[#2d2a26] dark:text-[#eae7e1]">{item.category}</span><span className="font-bold tabular-nums text-[#2d2a26] dark:text-[#eae7e1]">{formatYen(item.amount)}</span></div><div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#f0ece6] dark:bg-[#2f2d2a]"><div className="h-full rounded-full" style={{ width: `${ratio}%`, backgroundColor: color }} /></div></div>; })}</div></> : <p className="mt-4 text-sm text-[#7a756d] dark:text-[#9e9a93]">この月の支出はまだありません。</p>}</section>
-      <section className="rounded-[var(--radius-card)] border border-[var(--color-separator)] bg-white p-5 shadow-sm dark:bg-[#1c1b19]"><h2 className="font-bold text-[#2d2a26] dark:text-[#eae7e1]">6か月の推移</h2><p className="mt-1 text-xs text-[#7a756d] dark:text-[#9e9a93]">{period.month}月までの個人支出</p><div className="mt-5 flex h-40 items-end justify-between gap-2">{trend?.points.map((point) => <div key={`${point.year}-${point.month}`} className="flex h-full flex-1 flex-col items-center justify-end gap-2"><span className="text-[10px] font-semibold tabular-nums text-[#7a756d] dark:text-[#9e9a93]">{point.totalPersonalAmount ? `${Math.round(point.totalPersonalAmount / 1000)}k` : ""}</span><div className="w-full max-w-8 rounded-t-lg bg-[#f5d678] transition-all" style={{ height: `${Math.max(point.totalPersonalAmount ? 10 : 2, (point.totalPersonalAmount / maxTrend) * 100)}%` }} /><span className={point.month === period.month ? "text-xs font-bold text-[#c9a227]" : "text-xs text-[#7a756d] dark:text-[#9e9a93]"}>{point.label}</span></div>)}</div></section>
-    </div>}
-  </PageTransition><BottomNav /></ScreenContainer>;
+  const total = summary?.totalPersonalAmount ?? 0;
+  const topCategory = summary?.byCategory[0];
+
+  return (
+    <AppShell>
+      <PageHeader
+        title="分析"
+        actions={<MonthNavigator value={period} onChange={setPeriod} />}
+      />
+
+      {error ? (
+        <Alert tone="danger">{error}</Alert>
+      ) : (
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+            <StatCard
+              emphasis
+              className="col-span-2 lg:col-span-1"
+              label={`${period.year}年${period.month}月の支出`}
+              value={formatYen(total)}
+              badge={
+                mom !== null ? (
+                  <Badge tone={mom > 0 ? "danger" : "success"}>
+                    先月比 {mom > 0 ? "+" : ""}
+                    {mom.toFixed(1)}%
+                  </Badge>
+                ) : undefined
+              }
+              sub={`先月 ${formatYen(summary?.previousMonthTotalPersonalAmount ?? 0)}`}
+            />
+            <StatCard label="最多カテゴリ" value={topCategory?.category ?? "—"} sub={topCategory ? formatYen(topCategory.amount) : undefined} />
+            <StatCard label="カテゴリ数" value={`${summary?.byCategory.length ?? 0}種類`} />
+          </div>
+
+          <div className="grid gap-4 lg:grid-cols-2">
+            <Card title="カテゴリ別" info="あなたの負担額で集計しています">
+              {summary?.byCategory.length ? (
+                <>
+                  <ExpensePieChart size={200} data={pieData} showLegend={false} />
+                  <ul className="mt-4 space-y-3">
+                    {summary.byCategory.map((item) => {
+                      const color = categoryColor(item.category);
+                      const ratio = total ? (item.amount / total) * 100 : 0;
+                      return (
+                        <li key={item.category} className="flex items-center gap-3">
+                          <CategoryIconTile category={item.category} size={32} />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-baseline justify-between gap-2 text-sm">
+                              <span className="font-medium text-slate-800">{item.category}</span>
+                              <span className="tabular-nums">
+                                <span className="font-bold text-slate-900">{formatYen(item.amount)}</span>
+                                <span className="ml-1.5 text-xs text-slate-500">{ratio.toFixed(0)}%</span>
+                              </span>
+                            </div>
+                            <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-100">
+                              <div className="h-full rounded-full" style={{ width: `${ratio}%`, backgroundColor: color }} />
+                            </div>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </>
+              ) : (
+                <EmptyState icon={<ChartPie size={22} />} title="この月の支出はまだありません" />
+              )}
+            </Card>
+
+            <Card title="6か月の推移" info="選んだ月までの6か月分のあなたの負担額">
+              <div className="flex h-56 items-end justify-between gap-2 border-b border-slate-200 pb-0">
+                {trend?.points.map((point) => {
+                  const isCurrent = point.month === period.month && point.year === period.year;
+                  return (
+                    <div key={`${point.year}-${point.month}`} className="flex h-full flex-1 flex-col items-center justify-end gap-1.5">
+                      <span className="text-[11px] font-medium tabular-nums text-slate-500">
+                        {point.totalPersonalAmount ? `${Math.round(point.totalPersonalAmount / 1000)}k` : ""}
+                      </span>
+                      <div
+                        className={cn("w-full max-w-9 rounded-t-sm transition-all", isCurrent ? "bg-accent-400" : "bg-primary-100")}
+                        style={{ height: `${Math.max(point.totalPersonalAmount ? 6 : 1, (point.totalPersonalAmount / maxTrend) * 85)}%` }}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="mt-2 flex justify-between gap-2">
+                {trend?.points.map((point) => {
+                  const isCurrent = point.month === period.month && point.year === period.year;
+                  return (
+                    <span
+                      key={`${point.year}-${point.month}-label`}
+                      className={cn("flex-1 text-center text-xs", isCurrent ? "font-bold text-primary-700" : "text-slate-500")}
+                    >
+                      {point.label}
+                    </span>
+                  );
+                })}
+              </div>
+            </Card>
+          </div>
+        </div>
+      )}
+    </AppShell>
+  );
 }

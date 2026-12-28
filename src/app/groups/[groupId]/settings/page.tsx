@@ -1,21 +1,25 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import toast from "react-hot-toast";
-import { Button, List } from "konsta/react";
-import ScreenContainer from "@/components/layout/ScreenContainer";
-import PageTransition from "@/components/layout/PageTransition";
-import Header from "@/components/layout/Header";
-import BottomNav from "@/components/layout/BottomNav";
+import { Copy, Link2, UserMinus } from "lucide-react";
+import AppShell from "@/components/layout/AppShell";
+import PageHeader from "@/components/layout/PageHeader";
 import RouteLoading from "@/components/layout/RouteLoading";
-import TextInput from "@/components/ui/TextInput";
-import PrimaryButton from "@/components/ui/PrimaryButton";
-import ColorPalette from "@/components/ui/ColorPalette";
-import GroupAvatar from "@/components/ui/GroupAvatar";
+import Badge from "@/components/ui/Badge";
+import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
-import ListRow from "@/components/ui/ListRow";
-import type { Group, GroupInvitation } from "@/types";
+import ColorPalette, { PALETTE } from "@/components/ui/ColorPalette";
+import FormField from "@/components/ui/FormField";
+import GroupAvatar from "@/components/ui/GroupAvatar";
+import IconButton from "@/components/ui/IconButton";
+import ImagePicker from "@/components/ui/ImagePicker";
+import Input from "@/components/ui/Input";
+import { List, ListItem } from "@/components/ui/List";
+import MemberAvatar from "@/components/ui/MemberAvatar";
+import TextField from "@/components/ui/TextField";
+import type { Group, GroupInvitation, GroupRole } from "@/types";
 import {
   ApiClientError,
   addMember,
@@ -28,15 +32,20 @@ import {
   updateGroup,
 } from "@/lib/apiClient";
 
+const ROLE_LABEL: Record<GroupRole, { label: string; tone: "primary" | "neutral" }> = {
+  OWNER: { label: "オーナー", tone: "primary" },
+  ADMIN: { label: "管理者", tone: "primary" },
+  MEMBER: { label: "メンバー", tone: "neutral" },
+};
+
 export default function GroupSettingsPage() {
   const router = useRouter();
-  const fileRef = useRef<HTMLInputElement>(null);
   const params = useParams<{ groupId: string }>();
   const groupId = params.groupId;
 
   const [group, setGroup] = useState<Group | null>(null);
   const [name, setName] = useState("");
-  const [color, setColor] = useState("#c9a227");
+  const [color, setColor] = useState(PALETTE[0].color);
   const [iconUrl, setIconUrl] = useState<string | undefined>(undefined);
   const [inviteEmail, setInviteEmail] = useState("");
   const [loading, setLoading] = useState(false);
@@ -95,38 +104,6 @@ export default function GroupSettingsPage() {
     }
   };
 
-  const handleIconChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      toast.error("画像ファイルを選択してください");
-      return;
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error("5MB以下の画像を選択してください");
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      const img = new window.Image();
-      img.onload = () => {
-        const canvas = document.createElement("canvas");
-        const size = 200;
-        canvas.width = size;
-        canvas.height = size;
-        const ctx = canvas.getContext("2d");
-        if (!ctx) return;
-        const min = Math.min(img.width, img.height);
-        const sx = (img.width - min) / 2;
-        const sy = (img.height - min) / 2;
-        ctx.drawImage(img, sx, sy, min, min, 0, 0, size, size);
-        setIconUrl(canvas.toDataURL("image/jpeg", 0.85));
-      };
-      img.src = reader.result as string;
-    };
-    reader.readAsDataURL(file);
-  };
-
   const handleSave = async () => {
     setLoading(true);
     try {
@@ -174,161 +151,151 @@ export default function GroupSettingsPage() {
     }
   };
 
-  if (!group) return <RouteLoading text="グループ設定を読み込み中..." withBottomNav />;
+  if (!group) return <RouteLoading text="グループ設定を読み込み中..." withShell />;
 
   return (
-    <ScreenContainer header={<Header title="グループ設定" showBackButton backHref="/dashboard" />}>
-      <PageTransition className="flex flex-col w-full gap-5 pb-20">
-        <TextInput label="グループ名" value={name} onChange={setName} />
-        <Card contentWrapPadding="p-4">
-          <p className="text-base font-medium text-[#4a4540] dark:text-[#c5c0b8] mb-3">
-            グループアイコン
-          </p>
-          <div className="flex items-center gap-4">
-            <GroupAvatar name={name || "グループ"} color={color} iconUrl={iconUrl} size={56} />
-            <div className="flex items-center gap-2">
-              <Button rounded small onClick={() => fileRef.current?.click()}>
-                画像を選択
-              </Button>
-              {iconUrl && (
-                <Button
-                  rounded
-                  small
-                  outline
-                  onClick={() => {
-                    setIconUrl(undefined);
-                    if (fileRef.current) fileRef.current.value = "";
-                  }}
-                >
-                  削除
-                </Button>
-              )}
-            </div>
-          </div>
-          <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleIconChange} />
-        </Card>
-        <ColorPalette value={color} onChange={setColor} />
-        <PrimaryButton onClick={handleSave} loading={loading}>
-          保存
-        </PrimaryButton>
+    <AppShell>
+      <PageHeader
+        title="グループ設定"
+        description={group.name}
+        back={{ href: "/expense/history", label: "支出履歴" }}
+      />
 
-        <div className="border-t border-[var(--color-separator)] pt-5 flex flex-col gap-4">
-          <h2 className="text-lg font-bold text-[#2d2a26] dark:text-[#eae7e1]">
-            メンバー招待
-          </h2>
-
-          {/* 招待リンク */}
-          <div className="flex flex-col gap-3">
-            <p className="text-sm text-[#7a756d] dark:text-[#9e9a93]">
-              招待リンクを作成してシェアすると、リンクを受け取った人がグループに参加できます。
-            </p>
-            <PrimaryButton onClick={handleCreateInvite}>
-              招待リンクを作成
-            </PrimaryButton>
-            {newInviteUrl && (
-              <Card contentWrapPadding="p-3">
-                <div className="flex items-center gap-2">
-                  <span className="flex-1 text-xs text-[#4a4540] dark:text-[#c5c0b8] truncate">
-                    {newInviteUrl}
-                  </span>
-                  <Button small rounded onClick={() => handleCopyInvite(newInviteUrl)}>
-                    コピー
-                  </Button>
-                </div>
-              </Card>
-            )}
-            {invitations.length > 0 && (
-              <div className="flex flex-col gap-2">
-                <p className="text-xs font-medium text-[#7a756d] dark:text-[#9e9a93]">
-                  有効な招待リンク
-                </p>
-                <List strongIos insetIos className="my-0">
-                  {invitations.map((inv) => (
-                    <ListRow
-                      key={inv.id}
-                      title={inv.url}
-                      titleWrapClassName="min-w-0"
-                      innerClassName="items-center"
-                      subtitle={
-                        inv.expiresAt
-                          ? `${new Date(inv.expiresAt).toLocaleDateString("ja-JP")} まで有効`
-                          : undefined
-                      }
-                      after={
-                        <div className="flex items-center gap-3 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => handleCopyInvite(inv.url)}
-                            className="text-xs font-semibold text-primary"
-                          >
-                            コピー
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleRevoke(inv.id)}
-                            className="text-xs text-red-500"
-                          >
-                            無効化
-                          </button>
-                        </div>
-                      }
-                    />
-                  ))}
-                </List>
-              </div>
-            )}
-          </div>
-
-          {/* メールアドレスで直接追加 */}
-          <div className="flex flex-col gap-3">
-            <p className="text-sm font-medium text-[#4a4540] dark:text-[#c5c0b8]">
-              メールアドレスで直接追加
-            </p>
-            <TextInput
-              label="メールアドレス"
-              type="email"
-              value={inviteEmail}
-              onChange={setInviteEmail}
-              placeholder="example@mail.com"
-            />
-            <PrimaryButton onClick={handleInvite}>追加する</PrimaryButton>
-          </div>
-        </div>
-
-        <div>
-          <h2 className="text-lg font-bold text-[#2d2a26] dark:text-[#eae7e1] mb-2">
-            メンバー一覧
-          </h2>
-          <List strongIos insetIos className="my-0">
-            {group.members.map((m) => (
-              <ListRow
-                key={m.id}
-                title={`${m.name}${m.role ? `（${m.role}）` : ""}`}
-                after={
-                  <button
-                    type="button"
-                    onClick={() => handleRemove(m.id)}
-                    className="text-xs text-red-500"
-                  >
-                    除外
-                  </button>
-                }
-              />
-            ))}
-          </List>
-        </div>
-
-        <Button
-          large
-          rounded
-          outline
-          onClick={handleDelete}
-          className="!text-red-500 !border-red-400"
+      <div className="max-w-3xl space-y-4">
+        <Card
+          title="基本情報"
+          footer={
+            <Button onClick={handleSave} loading={loading}>
+              変更を保存
+            </Button>
+          }
         >
-          グループを削除
-        </Button>
-      </PageTransition>
-      <BottomNav />
-    </ScreenContainer>
+          <div className="space-y-5">
+            <TextField label="グループ名" required value={name} onChange={setName} />
+            <FormField label="グループアイコン" optional>
+              <ImagePicker
+                preview={<GroupAvatar name={name || "グループ"} color={color} iconUrl={iconUrl} size={56} />}
+                hasImage={Boolean(iconUrl)}
+                onChange={setIconUrl}
+              />
+            </FormField>
+            <FormField label="テーマカラー">
+              <ColorPalette value={color} onChange={setColor} aria-label="テーマカラー" />
+            </FormField>
+          </div>
+        </Card>
+
+        <Card
+          padding="none"
+          title="メンバー"
+          description={`${group.members.length}人`}
+        >
+          <List>
+            {group.members.map((m) => {
+              const role = m.role ? ROLE_LABEL[m.role] : undefined;
+              return (
+                <ListItem
+                  key={m.id}
+                  leading={<MemberAvatar name={m.name} color={m.color} avatarUrl={m.avatarUrl} size={32} />}
+                  title={m.name}
+                  trailing={
+                    <>
+                      {role && <Badge tone={role.tone}>{role.label}</Badge>}
+                      <IconButton
+                        aria-label={`${m.name}をグループから除外`}
+                        tooltip="除外"
+                        tooltipAlign="end"
+                        tone="danger"
+                        size="sm"
+                        icon={<UserMinus size={16} />}
+                        onClick={() => handleRemove(m.id)}
+                      />
+                    </>
+                  }
+                />
+              );
+            })}
+          </List>
+          <div className="border-t border-slate-100 px-4 py-4 sm:px-5">
+            <FormField label="メールアドレスで追加">
+              <form
+                noValidate
+                className="flex gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void handleInvite();
+                }}
+              >
+                <Input
+                  type="email"
+                  aria-label="追加するメンバーのメールアドレス"
+                  placeholder="example@mail.com"
+                  value={inviteEmail}
+                  onChange={(e) => setInviteEmail(e.target.value)}
+                />
+                <Button type="submit" variant="outline" className="shrink-0" disabled={!inviteEmail.trim()}>
+                  追加
+                </Button>
+              </form>
+            </FormField>
+          </div>
+        </Card>
+
+        <Card
+          padding="none"
+          title="招待リンク"
+          info="リンクを受け取った人がグループに参加できます"
+          actions={
+            <Button size="sm" leftIcon={<Link2 size={14} />} onClick={handleCreateInvite}>
+              リンクを発行
+            </Button>
+          }
+        >
+          {newInviteUrl && (
+            <div className="border-b border-slate-100 bg-primary-50/60 px-4 py-3 sm:px-5">
+              <p className="mb-1.5 text-xs font-bold text-primary-800">発行しました</p>
+              <div className="flex gap-2">
+                <Input readOnly value={newInviteUrl} aria-label="発行した招待リンク" onFocus={(e) => e.target.select()} />
+                <Button variant="outline" className="shrink-0" leftIcon={<Copy size={14} />} onClick={() => handleCopyInvite(newInviteUrl)}>
+                  コピー
+                </Button>
+              </div>
+            </div>
+          )}
+          {invitations.length > 0 ? (
+            <List>
+              {invitations.map((inv) => (
+                <ListItem
+                  key={inv.id}
+                  title={<span className="font-mono text-xs">{inv.url}</span>}
+                  description={inv.expiresAt ? `${new Date(inv.expiresAt).toLocaleDateString("ja-JP")} まで有効` : "有効期限なし"}
+                  trailing={
+                    <>
+                      <Button variant="ghost" size="sm" onClick={() => handleCopyInvite(inv.url)}>
+                        コピー
+                      </Button>
+                      <Button variant="ghost" size="sm" className="text-red-600 hover:bg-red-50" onClick={() => handleRevoke(inv.id)}>
+                        無効化
+                      </Button>
+                    </>
+                  }
+                />
+              ))}
+            </List>
+          ) : (
+            <p className="px-4 py-6 text-center text-sm text-slate-500 sm:px-5">招待リンクはありません</p>
+          )}
+        </Card>
+
+        <Card title="グループの削除" className="border-red-200">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm text-slate-600">支出もすべて削除され、元に戻せません。</p>
+            <Button variant="dangerOutline" className="shrink-0" onClick={handleDelete}>
+              グループを削除
+            </Button>
+          </div>
+        </Card>
+      </div>
+    </AppShell>
   );
 }

@@ -1,17 +1,23 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useId } from "react";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
-import ScreenContainer from "@/components/layout/ScreenContainer";
-import PageTransition from "@/components/layout/PageTransition";
-import Header from "@/components/layout/Header";
-import BottomNav from "@/components/layout/BottomNav";
+import { Camera, Users, X } from "lucide-react";
+import AppShell from "@/components/layout/AppShell";
+import PageHeader from "@/components/layout/PageHeader";
 import RouteLoading from "@/components/layout/RouteLoading";
-import GroupBanner from "@/components/ui/GroupBanner";
+import Badge from "@/components/ui/Badge";
+import Button from "@/components/ui/Button";
+import Card from "@/components/ui/Card";
+import EmptyState from "@/components/ui/EmptyState";
+import FormField from "@/components/ui/FormField";
 import GenreSelect from "@/components/ui/GenreSelect";
-import PrimaryButton from "@/components/ui/PrimaryButton";
+import GroupAvatar from "@/components/ui/GroupAvatar";
+import Input from "@/components/ui/Input";
 import MemberAvatar from "@/components/ui/MemberAvatar";
+import Select from "@/components/ui/Select";
+import Spinner from "@/components/ui/Spinner";
 import type { Group, CategoryName } from "@/types";
 import {
   isAuthenticated,
@@ -75,6 +81,7 @@ function compressImage(file: File): Promise<string> {
 
 export default function ExpensePage() {
   const router = useRouter();
+  const fieldId = useId();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [genre, setGenre] = useState("");
@@ -215,261 +222,185 @@ export default function ExpensePage() {
   };
 
   if (!isReady) {
-    return <RouteLoading text="支出入力画面を準備中..." withBottomNav />;
+    return <RouteLoading text="支出入力画面を準備中..." withShell />;
   }
   if (!group) {
     return (
-      <ScreenContainer header={<Header title="入力" large />}>
-        <PageTransition className="flex flex-col items-center w-full flex-1 pb-20">
-          <div className="w-full rounded-[var(--radius-card)] border border-dashed border-[var(--color-separator)] px-5 py-10 text-center">
-            <p className="text-4xl mb-3">👥</p>
-            <p className="text-sm font-medium text-[#8c867d] dark:text-[#8f8a84]">まだグループがありません</p>
-            <p className="text-xs text-[#b5b0a8] dark:text-[#5c5955] mt-1">先にグループを作成してください</p>
-          </div>
-        </PageTransition>
-        <BottomNav />
-      </ScreenContainer>
+      <AppShell>
+        <PageHeader title="支出を入力" />
+        <Card>
+          <EmptyState
+            icon={<Users size={22} />}
+            title="まだグループがありません"
+            description="グループを作成するか、招待リンクから参加してください。"
+            action={<Button href="/groups/new">グループを作成</Button>}
+          />
+        </Card>
+      </AppShell>
     );
   }
 
   const isFormDisabled = analyzing || loading;
+  const shareTotal = group.members.reduce((sum, m) => sum + Number(shares[m.id] || 0), 0);
+  const shareValid = shareTotal === 100;
 
   return (
-    <ScreenContainer header={<Header title="入力" large />}>
-      <PageTransition className="flex flex-col items-center w-full flex-1 pb-20">
-        {/* グループバナー */}
-        <div className="w-full">
-          <GroupBanner group={group} />
-        </div>
+    <AppShell>
+      <PageHeader title="支出を入力" />
 
-        <label className="w-full mt-4">
-          <div className="text-sm font-semibold text-[#4a4540] dark:text-[#c5c0b8] mb-2">
-            入力対象グループ
-          </div>
-          <select
-            value={group.id}
-            onChange={(e) => handleGroupChange(e.target.value)}
-            disabled={isFormDisabled}
-            className={[
-              "w-full h-11 rounded-xl px-3 outline-none appearance-none cursor-pointer text-sm",
-              "bg-black/[0.04] dark:bg-white/10",
-              "text-[#2d2a26] dark:text-[#eae7e1]",
-              "focus:ring-2 focus:ring-primary",
-              "disabled:opacity-50",
-            ].join(" ")}
+      <form
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          void handleRegister();
+        }}
+        className="grid gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:items-start"
+      >
+        <div className="space-y-4">
+          <Card
+            title="グループ"
+            actions={
+              <Badge tone="neutral">
+                <Users size={12} />
+                {group.members.length}人
+              </Badge>
+            }
           >
-            {myGroups.map((g) => (
-              <option key={g.id} value={g.id}>{g.name}</option>
-            ))}
-          </select>
-          {switchingGroup && (
-            <p className="text-xs text-[#9e9a93] dark:text-[#77736d] mt-1">グループを切り替え中...</p>
-          )}
-        </label>
-
-        {/* レシートボタン */}
-        <div className="flex items-center justify-end w-full mt-5">
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            disabled={isFormDisabled}
-            className={[
-              "flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-medium",
-              "bg-[#c9a227]/10 text-[#c9a227] border border-[#c9a227]/30",
-              "hover:bg-[#c9a227]/20 transition-colors",
-              "disabled:opacity-40 disabled:cursor-not-allowed",
-            ].join(" ")}
-            aria-label="レシートを読み取る"
-          >
-            {analyzing ? (
-              <>
-                <svg className="animate-spin w-4 h-4" viewBox="0 0 24 24" fill="none">
-                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
-                </svg>
-                解析中...
-              </>
-            ) : (
-              <>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
-                  <circle cx="12" cy="13" r="4" />
-                </svg>
-                レシート読取
-              </>
-            )}
-          </button>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/*"
-            capture="environment"
-            className="hidden"
-            onChange={handleReceiptSelect}
-          />
-        </div>
-
-        {/* レシートプレビュー */}
-        {receiptPreview && (
-          <div className="w-full mt-3 relative">
-            <img
-              src={receiptPreview}
-              alt="レシートプレビュー"
-              className="w-full max-h-40 object-contain rounded-xl border border-[var(--color-separator)]"
-            />
-            <button
-              type="button"
-              onClick={() => setReceiptPreview(null)}
-              className="absolute top-2 right-2 w-6 h-6 rounded-full bg-black/50 text-white text-xs flex items-center justify-center"
-              aria-label="プレビューを閉じる"
-            >
-              ✕
-            </button>
-          </div>
-        )}
-
-        {/* 入力フォーム */}
-        <fieldset disabled={isFormDisabled} className="flex flex-col gap-4 w-full mt-5 disabled:opacity-60">
-          <GenreSelect value={genre} onChange={setGenre} />
-
-          <label className="w-full">
-            <div className="text-base font-medium text-[#4a4540] dark:text-[#c5c0b8] mb-2">
-              使った金額
-            </div>
-            <input
-              type="text"
-              inputMode="numeric"
-              placeholder="使った金額"
-              value={amount === "" ? "" : `${amount}円`}
-              onChange={(e) => {
-                const v = e.target.value.replace(/[^\d]/g, "");
-                setAmount(v);
-              }}
-              className={[
-                "w-full h-13 rounded-xl px-4 outline-none text-base",
-                "bg-black/[0.04] dark:bg-white/10",
-                "text-[#2d2a26] dark:text-[#eae7e1]",
-                "placeholder:text-[#b5b0a8] dark:placeholder:text-[#666360]",
-                "transition-all duration-200 ease-out",
-                "focus:ring-2 focus:ring-primary",
-              ].join(" ")}
-              aria-label="使った金額を入力"
-            />
-          </label>
-
-          <label className="w-full">
-            <div className="text-base font-medium text-[#4a4540] dark:text-[#c5c0b8] mb-2">
-              使った日
-            </div>
-            <input
-              type="date"
-              value={expenseDate}
-              onChange={(e) => setExpenseDate(e.target.value)}
-              className={[
-                "w-full h-13 rounded-xl px-4 outline-none text-base",
-                "bg-black/[0.04] dark:bg-white/10",
-                "text-[#2d2a26] dark:text-[#eae7e1]",
-                "transition-all duration-200 ease-out",
-                "focus:ring-2 focus:ring-primary",
-              ].join(" ")}
-              aria-label="使った日を選択"
-            />
-          </label>
-
-          <label className="w-full">
-            <div className="text-base font-medium text-[#4a4540] dark:text-[#c5c0b8] mb-2">
-              メモ（任意）
-            </div>
-            <input
-              type="text"
-              placeholder="店名・内容など"
-              value={memo}
-              onChange={(e) => setMemo(e.target.value)}
-              className={[
-                "w-full h-13 rounded-xl px-4 outline-none text-base",
-                "bg-black/[0.04] dark:bg-white/10",
-                "text-[#2d2a26] dark:text-[#eae7e1]",
-                "placeholder:text-[#b5b0a8] dark:placeholder:text-[#666360]",
-                "transition-all duration-200 ease-out",
-                "focus:ring-2 focus:ring-primary",
-              ].join(" ")}
-              aria-label="メモを入力"
-            />
-          </label>
-
-          <div className="pt-1">
-            <PrimaryButton onClick={handleRegister} loading={loading}>
-              登録
-            </PrimaryButton>
-          </div>
-
-          {(() => {
-            const total = group.members.reduce(
-              (sum, m) => sum + Number(shares[m.id] || 0),
-              0
-            );
-            const isValid = total === 100;
-            return (
-              <div className="rounded-xl p-4 border border-[var(--color-separator)]">
-                <div className="flex items-center justify-between mb-3">
-                  <p className="text-sm font-semibold text-[#2d2a26] dark:text-[#eae7e1]">
-                    負担比率（10%単位）
-                  </p>
-                  <span
-                    className={[
-                      "text-xs font-bold px-2 py-0.5 rounded-full",
-                      isValid
-                        ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300"
-                        : "bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-300",
-                    ].join(" ")}
-                  >
-                    合計 {total}%
-                  </span>
-                </div>
-                <div className="flex flex-col gap-3">
-                  {group.members.map((m) => {
-                    const val = Number(shares[m.id] || 0);
-                    return (
-                      <div key={m.id} className="flex flex-col gap-1">
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-2 min-w-0">
-                            <MemberAvatar
-                              name={m.name}
-                              color={m.color}
-                              avatarUrl={m.avatarUrl}
-                              size={24}
-                            />
-                            <span className="text-sm text-[#4a4540] dark:text-[#c5c0b8] truncate">
-                              {m.name}
-                            </span>
-                          </div>
-                          <span className="text-sm font-bold tabular-nums text-[#2d2a26] dark:text-[#eae7e1] w-12 text-right">
-                            {val}%
-                          </span>
-                        </div>
-                        <input
-                          type="range"
-                          min={0}
-                          max={100}
-                          step={10}
-                          value={val}
-                          onChange={(e) =>
-                            setShares((prev) => ({ ...prev, [m.id]: e.target.value }))
-                          }
-                          style={{ accentColor: m.color }}
-                          className="w-full h-2 rounded-full cursor-pointer"
-                        />
-                      </div>
-                    );
-                  })}
-                </div>
+            <div className="flex items-center gap-3">
+              <GroupAvatar name={group.name} color={group.color} iconUrl={group.iconUrl} size={40} />
+              <div className="min-w-0 flex-1">
+                <Select
+                  aria-label="入力対象グループ"
+                  value={group.id}
+                  onChange={(e) => handleGroupChange(e.target.value)}
+                  disabled={isFormDisabled}
+                  options={myGroups.map((g) => ({ value: g.id, label: g.name }))}
+                />
               </div>
-            );
-          })()}
-        </fieldset>
-      </PageTransition>
+            </div>
+            {switchingGroup && (
+              <p className="mt-2 flex items-center gap-1.5 text-xs text-slate-500">
+                <Spinner size={12} /> グループを切り替え中...
+              </p>
+            )}
+          </Card>
 
-      <BottomNav />
-    </ScreenContainer>
+          <Card
+            title="内容"
+            actions={
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={isFormDisabled}
+                loading={analyzing}
+                leftIcon={<Camera size={14} />}
+                aria-label="レシートを読み取る"
+              >
+                {analyzing ? "解析中..." : "レシート読取"}
+              </Button>
+            }
+          >
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="hidden"
+              onChange={handleReceiptSelect}
+            />
+
+            {receiptPreview && (
+              <div className="relative mb-4 rounded-[var(--radius-control)] border border-slate-200 bg-slate-50 p-2">
+                {/* eslint-disable-next-line @next/next/no-img-element -- Data URLのプレビューのため */}
+                <img src={receiptPreview} alt="レシートプレビュー" className="mx-auto max-h-40 object-contain" />
+                <button
+                  type="button"
+                  onClick={() => setReceiptPreview(null)}
+                  className="absolute right-2 top-2 grid h-6 w-6 place-items-center rounded-full bg-slate-900/60 text-white"
+                  aria-label="プレビューを閉じる"
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            )}
+
+            <fieldset disabled={isFormDisabled} className="grid gap-4 disabled:opacity-60 sm:grid-cols-2">
+              <GenreSelect value={genre} onChange={setGenre} required />
+              <FormField label="金額" htmlFor={`${fieldId}-amount`} required>
+                <Input
+                  id={`${fieldId}-amount`}
+                  inputMode="numeric"
+                  placeholder="0"
+                  suffix="円"
+                  className="text-right tabular-nums"
+                  value={amount === "" ? "" : Number(amount).toLocaleString("ja-JP")}
+                  onChange={(e) => setAmount(e.target.value.replace(/[^\d]/g, ""))}
+                  aria-label="使った金額を入力"
+                />
+              </FormField>
+              <FormField label="使った日" htmlFor={`${fieldId}-date`} required>
+                <Input
+                  id={`${fieldId}-date`}
+                  type="date"
+                  value={expenseDate}
+                  onChange={(e) => setExpenseDate(e.target.value)}
+                  aria-label="使った日を選択"
+                />
+              </FormField>
+              <FormField label="メモ" htmlFor={`${fieldId}-memo`} optional>
+                <Input
+                  id={`${fieldId}-memo`}
+                  placeholder="店名・内容など"
+                  value={memo}
+                  onChange={(e) => setMemo(e.target.value)}
+                  aria-label="メモを入力"
+                />
+              </FormField>
+            </fieldset>
+          </Card>
+        </div>
+
+        <div className="space-y-4 lg:sticky lg:top-8">
+          <Card
+            title="負担割合"
+            info="10%単位で設定します。合計が100%になるようにしてください。"
+            actions={<Badge tone={shareValid ? "success" : "danger"}>合計 {shareTotal}%</Badge>}
+          >
+            <fieldset disabled={isFormDisabled} className="space-y-4 disabled:opacity-60">
+              {group.members.map((m) => {
+                const val = Number(shares[m.id] || 0);
+                return (
+                  <div key={m.id}>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <MemberAvatar name={m.name} color={m.color} avatarUrl={m.avatarUrl} size={24} />
+                        <span className="truncate text-sm text-slate-700">{m.name}</span>
+                      </div>
+                      <span className="w-12 text-right text-sm font-bold tabular-nums text-slate-900">{val}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      step={10}
+                      value={val}
+                      aria-label={`${m.name}の負担割合`}
+                      onChange={(e) => setShares((prev) => ({ ...prev, [m.id]: e.target.value }))}
+                      className="mt-2 h-1.5 w-full cursor-pointer accent-primary"
+                    />
+                  </div>
+                );
+              })}
+            </fieldset>
+            {!shareValid && <p className="mt-3 text-xs font-medium text-red-600">合計を100%にしてください</p>}
+          </Card>
+
+          <Button type="submit" size="lg" fullWidth loading={loading} disabled={analyzing}>
+            登録する
+          </Button>
+        </div>
+      </form>
+    </AppShell>
   );
 }

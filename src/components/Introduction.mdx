@@ -1,0 +1,32 @@
+import { Meta } from "@storybook/addon-docs/blocks";
+
+<Meta title="はじめに" />
+
+# Share Wallet デザインシステム
+
+業務SaaS(freee・楽楽精算など)のような落ち着いた画面に、**銀行のようなネイビーと黄色** を合わせたUI部品集です。
+画面はすべて、ここにある部品を組み合わせて作ります。
+
+## 基本ルール
+
+| 項目 | ルール |
+| --- | --- |
+| 基調色 | ネイビー(`primary-600` = `#1f3a68`)。サイドバー・ヘッダー・選択中の状態・リンク |
+| アクセント | 黄色(`accent-400` = `#ffc928`)。主要ボタン・選択中の印・ロゴ。黄色の上の文字はネイビーにする |
+| 中間色 | Tailwind標準の `slate`。本文 `slate-900` / 補足 `slate-500` / 枠線 `slate-200` |
+| 背景 | アプリ全体は `bg-canvas`(`#f5f7fa`)、情報のまとまりは白い `Card` |
+| 角丸 | 入力・ボタン 6px(`--radius-control`)、カード 8px(`--radius-card`) |
+| フォント | Noto Sans JP。金額は `tabular-nums` で桁をそろえる |
+| ボタン | 1画面に `primary`(黄色)は原則1つ。取り消せない操作は `danger` 系 |
+| 入力欄 | ラベルの横に「必須」「任意」バッジを付ける(`FormField`) |
+
+## フォルダ構成
+
+```
+src/components/
+├── ui/        … ボタン・入力欄・カードなど、どの画面でも使う部品
+├── layout/    … AppShell(サイドバー+下部タブ)、PageHeader、AuthLayout
+└── icons/     … カテゴリアイコン
+```
+
+色やフォントの値は `src/app/globals.css` の `@theme` にまとめてあります。ここを変えると全画面に反映されます。

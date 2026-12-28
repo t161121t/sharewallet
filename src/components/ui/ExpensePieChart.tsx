@@ -1,17 +1,8 @@
 "use client";
 
-import {
-  PieChart as RechartsPieChart,
-  Pie,
-  Cell,
-  ResponsiveContainer,
-  Tooltip,
-} from "recharts";
-import CategoryIcon, {
-  type CategoryName,
-} from "@/components/icons/CategoryIcon";
-
-/* ---------- データ型 ---------- */
+import { PieChart as RechartsPieChart, Pie, Cell, ResponsiveContainer, Tooltip } from "recharts";
+import type { CategoryName } from "@/types";
+import { formatYen } from "@/lib/format";
 
 export type ExpenseCategory = {
   name: CategoryName;
@@ -19,127 +10,71 @@ export type ExpenseCategory = {
   color: string;
 };
 
-const DEFAULT_DATA: ExpenseCategory[] = [
-  { name: "食費", value: 13900, color: "#ef4444" },
-  { name: "貯金", value: 30000, color: "#22c55e" },
-  { name: "住居", value: 17400, color: "#f97316" },
-  { name: "交通", value: 2100, color: "#38bdf8" },
-  { name: "娯楽", value: 4500, color: "#8b5cf6" },
-  { name: "日用品", value: 3200, color: "#f59e0b" },
-];
-
-/* ---------- 凡例 ---------- */
-
-function ChartLegend({ data }: { data: ExpenseCategory[] }) {
-  return (
-    <div className="grid grid-cols-3 gap-x-5 gap-y-3 w-full mt-4 px-1">
-      {data.map((item) => (
-        <div key={item.name} className="flex items-center gap-2 min-w-0">
-          <span
-            className="shrink-0 w-3 h-3 rounded-full"
-            style={{ backgroundColor: item.color }}
-          />
-          <CategoryIcon
-            category={item.name}
-            size={18}
-            className="shrink-0"
-            style={{ color: item.color }}
-          />
-          <span className="text-sm font-semibold text-[#3d3a36] dark:text-[#d5d0c8] truncate">
-            {item.name}
-          </span>
-          <span className="text-xs font-medium text-[#7a756d] dark:text-[#9e9a93] ml-auto tabular-nums whitespace-nowrap">
-            ¥{item.value.toLocaleString()}
-          </span>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-/* ---------- メインコンポーネント ---------- */
-
 type ExpensePieChartProps = {
-  data?: ExpenseCategory[];
+  data: ExpenseCategory[];
   size?: number;
+  /** グラフ下に凡例を出すか */
+  showLegend?: boolean;
 };
 
-export default function ExpensePieChart({
-  data = DEFAULT_DATA,
-  size = 220,
-}: ExpensePieChartProps) {
-  const hasCustomData = data !== DEFAULT_DATA;
-  const filteredData = data.filter((d) => d.value > 0);
-  const total = data.reduce((s, d) => s + d.value, 0);
-  const chartData =
-    filteredData.length > 0
-      ? filteredData
-      : hasCustomData
-        ? [{ name: "その他" as CategoryName, value: 1, color: "#e5e0d8" }]
-        : DEFAULT_DATA;
+/** カテゴリ別の支出を表すドーナツグラフ。中央に合計額を表示する */
+export default function ExpensePieChart({ data, size = 220, showLegend = true }: ExpensePieChartProps) {
+  const filtered = data.filter((d) => d.value > 0);
+  const total = filtered.reduce((s, d) => s + d.value, 0);
+  const chartData = filtered.length > 0 ? filtered : [{ name: "その他" as CategoryName, value: 1, color: "#e2e8f0" }];
 
   return (
-    <div className="flex flex-col items-center w-full">
-      <div style={{ width: size, height: size }}>
+    <div className="flex w-full flex-col items-center">
+      <div className="relative" style={{ width: size, height: size }}>
         <ResponsiveContainer width="100%" height="100%">
           <RechartsPieChart>
             <Pie
               data={chartData}
               cx="50%"
               cy="50%"
-              innerRadius={size * 0.28}
+              innerRadius={size * 0.32}
               outerRadius={size * 0.46}
-              paddingAngle={2}
+              paddingAngle={filtered.length > 1 ? 1.5 : 0}
               dataKey="value"
               nameKey="name"
               strokeWidth={0}
-              animationDuration={800}
-              animationEasing="ease-out"
-              label={false}
-              labelLine={false}
+              animationDuration={600}
+              isAnimationActive
             >
               {chartData.map((entry, i) => (
                 <Cell key={`cell-${i}`} fill={entry.color} />
               ))}
             </Pie>
-            <text
-              x="50%"
-              y="46%"
-              textAnchor="middle"
-              dominantBaseline="central"
-              fill="#9e9a93"
-              style={{ fontSize: 11 }}
-            >
-              合計
-            </text>
-            <text
-              x="50%"
-              y="56%"
-              textAnchor="middle"
-              dominantBaseline="central"
-              fill="#3d3a36"
-              style={{ fontSize: 15, fontWeight: 700 }}
-            >
-              ¥{total.toLocaleString()}
-            </text>
-            <Tooltip
-              formatter={(value: number | undefined) =>
-                value != null
-                  ? [`¥${value.toLocaleString()}`, "金額"]
-                  : ["—", "金額"]
-              }
-              contentStyle={{
-                borderRadius: 10,
-                fontSize: 14,
-                padding: "6px 14px",
-                background: "#fffdf8",
-                border: "1px solid #e5e0d8",
-              }}
-            />
+            {filtered.length > 0 && (
+              <Tooltip
+                formatter={(value: number | undefined) => [value != null ? formatYen(value) : "—", "金額"]}
+                contentStyle={{
+                  borderRadius: 6,
+                  fontSize: 13,
+                  padding: "6px 12px",
+                  background: "#ffffff",
+                  border: "1px solid #e2e8f0",
+                }}
+              />
+            )}
           </RechartsPieChart>
         </ResponsiveContainer>
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+          <span className="text-xs text-slate-500">合計</span>
+          <span className="text-lg font-bold tabular-nums text-slate-900">{formatYen(total)}</span>
+        </div>
       </div>
-      <ChartLegend data={hasCustomData ? data : chartData} />
+      {showLegend && filtered.length > 0 && (
+        <ul className="mt-4 grid w-full grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">
+          {filtered.map((item) => (
+            <li key={item.name} className="flex min-w-0 items-center gap-2 text-sm">
+              <span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ backgroundColor: item.color }} />
+              <span className="truncate text-slate-700">{item.name}</span>
+              <span className="ml-auto text-xs tabular-nums text-slate-500">{formatYen(item.value)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

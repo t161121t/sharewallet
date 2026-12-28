@@ -21,7 +21,7 @@ export default function GroupAvatar({
 }: GroupAvatarProps) {
   return (
     <span
-      className={`inline-flex items-center justify-center rounded-xl overflow-hidden shrink-0 ${className}`}
+      className={`inline-flex items-center justify-center rounded-[var(--radius-card)] overflow-hidden shrink-0 ${className}`}
       style={{
         width: size,
         height: size,

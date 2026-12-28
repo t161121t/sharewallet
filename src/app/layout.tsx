@@ -1,13 +1,13 @@
-import type { Metadata } from "next";
-import { Geist, Geist_Mono, Dancing_Script } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Geist_Mono, Noto_Sans_JP } from "next/font/google";
 import { Toaster } from "react-hot-toast";
-import ThemeSync from "@/components/layout/ThemeSync";
-import KonstaProvider from "@/components/layout/KonstaProvider";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const notoSansJp = Noto_Sans_JP({
+  variable: "--font-noto-sans-jp",
+  weight: ["400", "500", "700"],
   subsets: ["latin"],
+  display: "swap",
 });
 
 const geistMono = Geist_Mono({
@@ -15,14 +15,13 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-const dancingScript = Dancing_Script({
-  variable: "--font-dancing-script",
-  subsets: ["latin"],
-});
-
 export const metadata: Metadata = {
   title: "Share Wallet",
-  description: "共有ウォレットアプリ",
+  description: "グループの共同支出をかんたんに記録・精算できる割り勘管理サービス",
+};
+
+export const viewport: Viewport = {
+  themeColor: "#ffffff",
 };
 
 export default function RootLayout({
@@ -32,32 +31,18 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="ja">
-      <head>
-        {/* Konsta UIのdark:バリアントは.darkクラスの有無で切り替わるため、初回ペイント前に
-            同期的に.darkクラスを付与する(ThemeSyncのuseEffectを待つとダークモード端末で
-            一瞬ライトテーマがちらつくため)。以降のOS設定変更の追従はThemeSyncが担う。 */}
-        <script
-          dangerouslySetInnerHTML={{
-            __html:
-              "try{if(window.matchMedia('(prefers-color-scheme: dark)').matches){document.documentElement.classList.add('dark')}}catch(e){}",
-          }}
-        />
-      </head>
-      <body
-        className={`${geistSans.variable} ${geistMono.variable} ${dancingScript.variable} antialiased`}
-      >
-        <ThemeSync />
-        <KonstaProvider>{children}</KonstaProvider>
+      <body className={`${notoSansJp.variable} ${geistMono.variable}`}>
+        {children}
         <Toaster
           position="top-center"
           toastOptions={{
             duration: 2500,
             style: {
-              borderRadius: "9999px",
-              background: "#2d2a26",
-              color: "#faf8f5",
+              borderRadius: "6px",
+              background: "#0e1b33",
+              color: "#ffffff",
               fontSize: "14px",
-              padding: "8px 20px",
+              padding: "10px 16px",
             },
           }}
         />
