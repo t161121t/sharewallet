@@ -18,3 +18,12 @@ export function formatTime(iso: string): string {
 }
 
 export { WEEKDAYS };
+
+/**
+ * 増減のある金額を「+¥1,234」「-¥1,234」形式で表示する。
+ * formatYen にマイナスを渡すと「¥-1,234」となり読みにくいため、符号を¥の前に出す。
+ */
+export function formatSignedYen(amount: number): string {
+  if (amount === 0) return formatYen(0);
+  return `${amount > 0 ? "+" : "-"}${formatYen(Math.abs(amount))}`;
+}

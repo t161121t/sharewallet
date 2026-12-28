@@ -70,7 +70,7 @@ export default function NewGroupPage() {
           }
         >
           <div className="space-y-5">
-            <TextField label="グループ名" required placeholder="例: 渋谷シェアハウス" value={name} onChange={setName} />
+            <TextField label="グループ名" required placeholder="例: ふたりの家計、テニスサークル" value={name} onChange={setName} />
             <FormField label="グループアイコン" optional>
               <ImagePicker
                 preview={<GroupAvatar name={name || "グループ"} color={color} iconUrl={iconUrl} size={56} />}

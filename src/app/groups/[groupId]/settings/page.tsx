@@ -48,6 +48,7 @@ export default function GroupSettingsPage() {
   const [name, setName] = useState("");
   const [color, setColor] = useState(PALETTE[0].color);
   const [iconUrl, setIconUrl] = useState<string | undefined>(undefined);
+  const [memberQuery, setMemberQuery] = useState("");
   const [inviteEmail, setInviteEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [invitations, setInvitations] = useState<GroupInvitation[]>([]);
@@ -154,6 +155,11 @@ export default function GroupSettingsPage() {
 
   if (!group) return <RouteLoading text="グループ設定を読み込み中..." withShell />;
 
+  const normalizedQuery = memberQuery.trim().toLowerCase();
+  const visibleMembers = normalizedQuery
+    ? group.members.filter((m) => m.name.toLowerCase().includes(normalizedQuery))
+    : group.members;
+
   return (
     <AppShell>
       <PageHeader
@@ -194,62 +200,7 @@ export default function GroupSettingsPage() {
           </Card>
         </form>
 
-        <Card
-          padding="none"
-          title="メンバー"
-          description={`${group.members.length}人`}
-        >
-          <List>
-            {group.members.map((m) => {
-              const role = m.role ? ROLE_LABEL[m.role] : undefined;
-              return (
-                <ListItem
-                  key={m.id}
-                  leading={<MemberAvatar name={m.name} color={m.color} avatarUrl={m.avatarUrl} size={32} />}
-                  title={m.name}
-                  trailing={
-                    <>
-                      {role && <Badge tone={role.tone}>{role.label}</Badge>}
-                      <IconButton
-                        aria-label={`${m.name}をグループから除外`}
-                        tooltip="除外"
-                        tooltipAlign="end"
-                        tone="danger"
-                        size="sm"
-                        icon={<UserMinus size={16} />}
-                        onClick={() => handleRemove(m.id)}
-                      />
-                    </>
-                  }
-                />
-              );
-            })}
-          </List>
-          <div className="border-t border-slate-100 px-4 py-4 sm:px-5">
-            <FormField label="メールアドレスで追加">
-              <form
-                noValidate
-                className="flex gap-2"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void handleInvite();
-                }}
-              >
-                <Input
-                  type="email"
-                  aria-label="追加するメンバーのメールアドレス"
-                  placeholder="example@mail.com"
-                  value={inviteEmail}
-                  onChange={(e) => setInviteEmail(e.target.value)}
-                />
-                <Button type="submit" variant="outline" className="shrink-0" disabled={!inviteEmail.trim()}>
-                  追加
-                </Button>
-              </form>
-            </FormField>
-          </div>
-        </Card>
-
+        {/* 多人数のサークルでも招待・追加が25人の一覧の下に埋もれないよう、招待リンクを先に置く */}
         <Card
           padding="none"
           title="招待リンク"
@@ -293,6 +244,76 @@ export default function GroupSettingsPage() {
             </List>
           ) : (
             <p className="px-4 py-6 text-center text-sm text-slate-500 sm:px-5">招待リンクはありません</p>
+          )}
+        </Card>
+
+        <Card
+          padding="none"
+          title="メンバー"
+          description={`${group.members.length}人`}
+        >
+          <div className="border-b border-slate-100 px-4 py-4 sm:px-5">
+            <FormField label="メールアドレスで追加">
+              <form
+                noValidate
+                className="flex gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void handleInvite();
+                }}
+              >
+                <Input
+                  type="email"
+                  aria-label="追加するメンバーのメールアドレス"
+                  placeholder="example@mail.com"
+                  value={inviteEmail}
+                  onChange={(e) => setInviteEmail(e.target.value)}
+                />
+                <Button type="submit" variant="outline" className="shrink-0" disabled={!inviteEmail.trim()}>
+                  追加
+                </Button>
+              </form>
+            </FormField>
+          </div>
+          {group.members.length > 10 && (
+            <div className="border-b border-slate-100 px-4 py-3 sm:px-5">
+              <Input
+                type="search"
+                aria-label="メンバーを名前で絞り込み"
+                placeholder="名前で絞り込み"
+                value={memberQuery}
+                onChange={(e) => setMemberQuery(e.target.value)}
+              />
+            </div>
+          )}
+          <List>
+            {visibleMembers.map((m) => {
+              const role = m.role ? ROLE_LABEL[m.role] : undefined;
+              return (
+                <ListItem
+                  key={m.id}
+                  leading={<MemberAvatar name={m.name} color={m.color} avatarUrl={m.avatarUrl} size={32} />}
+                  title={m.name}
+                  trailing={
+                    <>
+                      {role && <Badge tone={role.tone}>{role.label}</Badge>}
+                      <IconButton
+                        aria-label={`${m.name}をグループから除外`}
+                        tooltip="除外"
+                        tooltipAlign="end"
+                        tone="danger"
+                        size="sm"
+                        icon={<UserMinus size={16} />}
+                        onClick={() => handleRemove(m.id)}
+                      />
+                    </>
+                  }
+                />
+              );
+            })}
+          </List>
+          {visibleMembers.length === 0 && (
+            <p className="px-4 py-6 text-center text-sm text-slate-500 sm:px-5">該当するメンバーはいません</p>
           )}
         </Card>
 

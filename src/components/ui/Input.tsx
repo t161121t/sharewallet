@@ -8,8 +8,9 @@ export type InputProps = InputHTMLAttributes<HTMLInputElement> & {
   suffix?: ReactNode;
 };
 
+// スマホでは16px未満の入力欄にフォーカスすると iOS Safari が画面を拡大してしまうため、sm 未満は 16px にする
 export const controlClassName = cn(
-  "w-full h-10 rounded-[var(--radius-control)] border bg-white px-3 text-sm text-slate-900",
+  "w-full h-11 sm:h-10 rounded-[var(--radius-control)] border bg-white px-3 text-base sm:text-sm text-slate-900",
   "placeholder:text-slate-400",
   "transition-[border-color,box-shadow] duration-150 outline-none",
   "focus:border-primary-500 focus:ring-3 focus:ring-primary-100",

@@ -15,9 +15,10 @@ const VARIANT_CLASS: Record<ButtonVariant, string> = {
   dangerOutline: "bg-white text-red-600 border border-red-300 hover:bg-red-50 active:bg-red-100",
 };
 
+// スマホ(sm未満)は指で押すため1段高くする(PCの見た目は変えない)
 const SIZE_CLASS: Record<ButtonSize, string> = {
-  sm: "h-8 px-3 text-sm gap-1.5",
-  md: "h-10 px-4 text-sm gap-2",
+  sm: "h-9 sm:h-8 px-3 text-sm gap-1.5",
+  md: "h-11 sm:h-10 px-4 text-sm gap-2",
   lg: "h-12 px-6 text-base gap-2",
 };
 

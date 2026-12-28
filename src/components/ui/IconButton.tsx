@@ -32,7 +32,8 @@ export default function IconButton({
         "inline-grid place-items-center rounded-[var(--radius-control)] transition-colors duration-150",
         "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500",
         "disabled:cursor-not-allowed disabled:opacity-40",
-        size === "sm" ? "h-8 w-8" : "h-9 w-9",
+        // スマホでは指で押しやすいよう一回り大きく(PCは従来どおり)
+        size === "sm" ? "h-9 w-9 sm:h-8 sm:w-8" : "h-10 w-10 sm:h-9 sm:w-9",
         tone === "danger"
           ? "text-red-600 hover:bg-red-50 active:bg-red-100"
           : "text-slate-500 hover:bg-slate-100 hover:text-slate-700 active:bg-slate-200",

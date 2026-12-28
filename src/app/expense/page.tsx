@@ -12,13 +12,15 @@ import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import EmptyState from "@/components/ui/EmptyState";
 import FormField from "@/components/ui/FormField";
-import GenreSelect from "@/components/ui/GenreSelect";
+import GenrePicker from "@/components/ui/GenrePicker";
 import GroupAvatar from "@/components/ui/GroupAvatar";
 import Input from "@/components/ui/Input";
 import NumberInput from "@/components/ui/NumberInput";
 import MemberAvatar from "@/components/ui/MemberAvatar";
+import SegmentedControl from "@/components/ui/SegmentedControl";
 import Select from "@/components/ui/Select";
 import Spinner from "@/components/ui/Spinner";
+import { formatYen } from "@/lib/format";
 import type { Group, CategoryName } from "@/types";
 import {
   isAuthenticated,
@@ -84,6 +86,8 @@ export default function ExpensePage() {
   const router = useRouter();
   const fieldId = useId();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const amountRef = useRef<HTMLInputElement>(null);
+  const focusAmountAfterSaveRef = useRef(false);
 
   const [genre, setGenre] = useState("");
   const [amount, setAmount] = useState("");
@@ -96,6 +100,8 @@ export default function ExpensePage() {
   const [group, setGroup] = useState<Group | null>(null);
   const [myGroups, setMyGroups] = useState<Group[]>([]);
   const [shares, setShares] = useState<Record<string, string>>({});
+  // 既定は「均等」。2人の生活費も、10〜30人のサークルも、ほとんどの支出は均等割りなので操作ゼロで登録できる
+  const [splitMode, setSplitMode] = useState<"equal" | "custom">("equal");
   const [receiptPreview, setReceiptPreview] = useState<string | null>(null);
 
   const loadGroupData = async (groupId: string, withSwitchLoading = false) => {
@@ -131,6 +137,13 @@ export default function ExpensePage() {
       })
       .catch(() => { router.replace("/dashboard"); });
   }, [router]);
+
+  useEffect(() => {
+    if (!loading && focusAmountAfterSaveRef.current) {
+      focusAmountAfterSaveRef.current = false;
+      amountRef.current?.focus();
+    }
+  }, [loading]);
 
   const handleGroupChange = async (nextGroupId: string) => {
     if (!nextGroupId || nextGroupId === group?.id) return;
@@ -187,9 +200,10 @@ export default function ExpensePage() {
       return;
     }
     if (!group) return;
+    // 均等なら 100/人数 をそのまま送る(10%刻みのスライダーでは 3人・11人以上を均等にできないため)
     const shareItems = group.members.map((m) => ({
       userId: m.id,
-      percent: Number(shares[m.id] || 0),
+      percent: splitMode === "equal" ? 100 / group.members.length : Number(shares[m.id] || 0),
     }));
     const totalPercent = shareItems.reduce((s, item) => s + item.percent, 0);
     if (Math.abs(totalPercent - 100) > 0.01) {
@@ -211,6 +225,8 @@ export default function ExpensePage() {
       setAmount("");
       setMemo("");
       setReceiptPreview(null);
+      // 続けて次の支出を打てるよう、入力欄が使える状態に戻ったら金額欄へフォーカスする
+      focusAmountAfterSaveRef.current = true;
     } catch (e) {
       if (e instanceof ApiClientError) {
         toast.error(e.message);
@@ -258,17 +274,10 @@ export default function ExpensePage() {
         className="grid gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:items-start"
       >
         <div className="space-y-4">
-          <Card
-            title="グループ"
-            actions={
-              <Badge tone="neutral">
-                <Users size={12} />
-                {group.members.length}人
-              </Badge>
-            }
-          >
+          {/* グループ選択は1行に収め、金額欄をできるだけ上に出す */}
+          <Card>
             <div className="flex items-center gap-3">
-              <GroupAvatar name={group.name} color={group.color} iconUrl={group.iconUrl} size={40} />
+              <GroupAvatar name={group.name} color={group.color} iconUrl={group.iconUrl} size={36} />
               <div className="min-w-0 flex-1">
                 <Select
                   aria-label="入力対象グループ"
@@ -278,6 +287,10 @@ export default function ExpensePage() {
                   options={myGroups.map((g) => ({ value: g.id, label: g.name }))}
                 />
               </div>
+              <Badge tone="neutral" className="shrink-0">
+                <Users size={12} aria-hidden />
+                {group.members.length}人
+              </Badge>
             </div>
             {switchingGroup && (
               <p className="mt-2 flex items-center gap-1.5 text-xs text-slate-500">
@@ -326,37 +339,41 @@ export default function ExpensePage() {
               </div>
             )}
 
-            <fieldset disabled={isFormDisabled} className="grid gap-4 disabled:opacity-60 sm:grid-cols-2">
-              <GenreSelect value={genre} onChange={setGenre} required />
+            <fieldset disabled={isFormDisabled} className="space-y-5 disabled:opacity-60">
+              {/* いちばん大事な金額を先頭に大きく。開いたらすぐ打てるようにする */}
               <FormField label="金額" htmlFor={`${fieldId}-amount`} required>
                 <NumberInput
+                  ref={amountRef}
                   id={`${fieldId}-amount`}
                   placeholder="0"
-                  suffix="円"
-                  className="text-right tabular-nums"
+                  suffix={<span className="text-base font-bold">円</span>}
+                  className="h-14 pr-12 text-right text-3xl font-bold tabular-nums sm:h-14 sm:text-3xl"
                   value={amount}
                   onChange={setAmount}
                   aria-label="使った金額を入力"
                 />
               </FormField>
-              <FormField label="使った日" htmlFor={`${fieldId}-date`} required>
-                <Input
-                  id={`${fieldId}-date`}
-                  type="date"
-                  value={expenseDate}
-                  onChange={(e) => setExpenseDate(e.target.value)}
-                  aria-label="使った日を選択"
-                />
-              </FormField>
-              <FormField label="メモ" htmlFor={`${fieldId}-memo`} optional>
-                <Input
-                  id={`${fieldId}-memo`}
-                  placeholder="店名・内容など"
-                  value={memo}
-                  onChange={(e) => setMemo(e.target.value)}
-                  aria-label="メモを入力"
-                />
-              </FormField>
+              <GenrePicker value={genre} onChange={setGenre} required />
+              <div className="grid gap-4 sm:grid-cols-2">
+                <FormField label="使った日" htmlFor={`${fieldId}-date`} required>
+                  <Input
+                    id={`${fieldId}-date`}
+                    type="date"
+                    value={expenseDate}
+                    onChange={(e) => setExpenseDate(e.target.value)}
+                    aria-label="使った日を選択"
+                  />
+                </FormField>
+                <FormField label="メモ" htmlFor={`${fieldId}-memo`} optional>
+                  <Input
+                    id={`${fieldId}-memo`}
+                    placeholder="店名・内容など"
+                    value={memo}
+                    onChange={(e) => setMemo(e.target.value)}
+                    aria-label="メモを入力"
+                  />
+                </FormField>
+              </div>
             </fieldset>
           </Card>
         </div>
@@ -364,38 +381,83 @@ export default function ExpensePage() {
         <div className="space-y-4 lg:sticky lg:top-8">
           <Card
             title="負担割合"
-            info="10%単位で設定します。合計が100%になるようにしてください。"
-            actions={<Badge tone={shareValid ? "success" : "danger"}>合計 {shareTotal}%</Badge>}
+            info={splitMode === "equal" ? "メンバー全員で同じ額ずつ負担します" : "10%単位で設定します。合計が100%になるようにしてください。"}
+            actions={
+              <SegmentedControl
+                aria-label="負担の分け方"
+                value={splitMode}
+                onChange={setSplitMode}
+                disabled={isFormDisabled}
+                options={[
+                  { value: "equal", label: "均等" },
+                  { value: "custom", label: "割合を指定" },
+                ]}
+              />
+            }
           >
-            <fieldset disabled={isFormDisabled} className="space-y-4 disabled:opacity-60">
-              {group.members.map((m) => {
-                const val = Number(shares[m.id] || 0);
-                return (
-                  <div key={m.id}>
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex min-w-0 items-center gap-2">
-                        <MemberAvatar name={m.name} color={m.color} avatarUrl={m.avatarUrl} size={24} />
-                        <span className="truncate text-sm text-slate-700">{m.name}</span>
+            {splitMode === "equal" ? (
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="flex shrink-0 -space-x-1.5" aria-hidden>
+                    {group.members.slice(0, 6).map((m) => (
+                      <MemberAvatar key={m.id} name={m.name} color={m.color} avatarUrl={m.avatarUrl} size={26} className="ring-2 ring-white" />
+                    ))}
+                  </span>
+                  <span className="truncate text-sm text-slate-700">
+                    {group.members.length > 6 && <span className="mr-1 text-xs text-slate-500">+{group.members.length - 6}</span>}
+                    {group.members.length}人で均等
+                  </span>
+                </div>
+                <div className="shrink-0 text-right">
+                  <p className="text-[11px] font-bold text-slate-500">1人あたり</p>
+                  <p className="text-base font-bold tabular-nums text-slate-900">
+                    {amount ? formatYen(Math.round(Number(amount) / group.members.length)) : "—"}
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <>
+                <div className="mb-3 flex justify-end">
+                  <Badge tone={shareValid ? "success" : "danger"}>合計 {shareTotal}%</Badge>
+                </div>
+                <fieldset disabled={isFormDisabled} className="space-y-4 disabled:opacity-60">
+                  {group.members.map((m) => {
+                    const val = Number(shares[m.id] || 0);
+                    return (
+                      <div key={m.id}>
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex min-w-0 items-center gap-2">
+                            <MemberAvatar name={m.name} color={m.color} avatarUrl={m.avatarUrl} size={24} />
+                            <span className="truncate text-sm text-slate-700">{m.name}</span>
+                          </div>
+                          <span className="w-12 text-right text-sm font-bold tabular-nums text-slate-900">{val}%</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={0}
+                          max={100}
+                          step={10}
+                          value={val}
+                          aria-label={`${m.name}の負担割合`}
+                          onChange={(e) => setShares((prev) => ({ ...prev, [m.id]: e.target.value }))}
+                          className="mt-2 h-1.5 w-full cursor-pointer accent-primary"
+                        />
                       </div>
-                      <span className="w-12 text-right text-sm font-bold tabular-nums text-slate-900">{val}%</span>
-                    </div>
-                    <input
-                      type="range"
-                      min={0}
-                      max={100}
-                      step={10}
-                      value={val}
-                      aria-label={`${m.name}の負担割合`}
-                      onChange={(e) => setShares((prev) => ({ ...prev, [m.id]: e.target.value }))}
-                      className="mt-2 h-1.5 w-full cursor-pointer accent-primary"
-                    />
-                  </div>
-                );
-              })}
-            </fieldset>
-            {!shareValid && <p className="mt-3 text-xs font-medium text-red-600">合計を100%にしてください</p>}
+                    );
+                  })}
+                </fieldset>
+                {!shareValid && <p className="mt-3 text-xs font-medium text-red-600">合計を100%にしてください</p>}
+              </>
+            )}
           </Card>
 
+          <Button type="submit" size="lg" fullWidth loading={loading} disabled={analyzing} className="hidden lg:inline-flex">
+            登録する
+          </Button>
+        </div>
+
+        {/* スマホ: 登録ボタンを下部タブのすぐ上に固定し、片手の親指で押せるようにする */}
+        <div className="sticky bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-20 -mx-4 bg-gradient-to-t from-canvas via-canvas/95 to-canvas/0 px-4 pb-2 pt-4 sm:-mx-6 sm:px-6 lg:hidden">
           <Button type="submit" size="lg" fullWidth loading={loading} disabled={analyzing}>
             登録する
           </Button>
