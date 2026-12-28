@@ -16,21 +16,18 @@ import { hashPassword, verifyPassword } from "@/lib/password";
 // あればどのIPからでも試行できてしまうため。
 const CURRENT_PASSWORD_LIMIT = { windowMs: 15 * 60 * 1000, max: 5 };
 
-/** PUT /api/users/me/password - パスワード変更(現在のパスワードの照合が必要) */
+/**
+ * PUT /api/users/me/password - パスワード変更(現在のパスワードの照合が必要)。
+ * Google・GitHubだけで登録してパスワードを持たない人は、現在のパスワードなしで新しく設定できる。
+ */
 export async function PUT(req: NextRequest) {
   try {
     const userId = await requireAuthUserId(req);
 
     const body = await req.json().catch(() => null);
-    if (
-      !body ||
-      typeof body.currentPassword !== "string" ||
-      typeof body.newPassword !== "string" ||
-      !body.currentPassword ||
-      !body.newPassword
-    ) {
+    if (!body || typeof body.newPassword !== "string" || !body.newPassword) {
       return NextResponse.json<ApiError>(
-        { error: "現在のパスワードと新しいパスワードを入力してください" },
+        { error: "新しいパスワードを入力してください" },
         { status: 400 }
       );
     }
@@ -70,15 +67,23 @@ export async function PUT(req: NextRequest) {
     // (このPRより前に登録された、trimしていない生の値でハッシュ化された
     // 既存アカウントとの後方互換のため、正規化後の比較が失敗した場合は
     // 生の値でも一度だけ照合を試みる)。
-    const isCurrentPasswordValid = await verifyPassword(
-      body.currentPassword,
-      user.passwordHash
-    );
-    if (!isCurrentPasswordValid) {
-      return NextResponse.json<ApiError>(
-        { error: "現在のパスワードが正しくありません" },
-        { status: 401 }
+    if (user.passwordHash !== null) {
+      if (typeof body.currentPassword !== "string" || !body.currentPassword) {
+        return NextResponse.json<ApiError>(
+          { error: "現在のパスワードと新しいパスワードを入力してください" },
+          { status: 400 }
+        );
+      }
+      const isCurrentPasswordValid = await verifyPassword(
+        body.currentPassword,
+        user.passwordHash
       );
+      if (!isCurrentPasswordValid) {
+        return NextResponse.json<ApiError>(
+          { error: "現在のパスワードが正しくありません" },
+          { status: 401 }
+        );
+      }
     }
 
     // hashPassword内部でnormalizePassword(trim)してからハッシュ化する。

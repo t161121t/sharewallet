@@ -37,6 +37,7 @@ export async function GET(req: NextRequest) {
       email: user.email,
       color: user.color,
       avatarUrl: user.avatarUrl ?? undefined,
+      hasPassword: user.passwordHash !== null,
     });
   } catch (e) {
     if (e instanceof Error && e.message === "UNAUTHORIZED") {

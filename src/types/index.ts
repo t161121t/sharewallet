@@ -43,6 +43,8 @@ export type UserProfile = {
   color: string;
   /** アバター画像（Data URL） */
   avatarUrl?: string;
+  /** パスワードを設定済みか(Google・GitHubだけで登録した人は false) */
+  hasPassword?: boolean;
 };
 
 /** 支出レコードの型 */

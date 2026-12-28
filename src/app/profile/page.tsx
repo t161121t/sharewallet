@@ -60,6 +60,8 @@ export default function ProfilePage() {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [changingPassword, setChangingPassword] = useState(false);
+  // Google・GitHubだけで登録した人はパスワードを持たないので、「設定」として出す
+  const [hasPassword, setHasPassword] = useState(true);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -87,6 +89,7 @@ export default function ProfilePage() {
         setAvatarUrl(user.avatarUrl);
         setAvatarDirty(false);
         setUserId(user.id);
+        setHasPassword(user.hasPassword !== false);
         setIsReady(true);
       })
       .catch(() => {
@@ -142,7 +145,7 @@ export default function ProfilePage() {
   };
 
   const handleChangePassword = async () => {
-    if (!currentPassword.trim()) {
+    if (hasPassword && !currentPassword.trim()) {
       toast.error("現在のパスワードを入力してください");
       return;
     }
@@ -169,7 +172,8 @@ export default function ProfilePage() {
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
-      toast.success("パスワードを変更しました");
+      toast.success(hasPassword ? "パスワードを変更しました" : "パスワードを設定しました");
+      setHasPassword(true);
     } catch (e) {
       if (e instanceof ApiClientError) {
         toast.error(e.message);
@@ -257,14 +261,16 @@ export default function ProfilePage() {
           }}
         >
           <Card
-            title="パスワード変更"
+            title={hasPassword ? "パスワード変更" : "パスワード設定"}
+            info={hasPassword ? undefined : "設定すると、メールアドレスとパスワードでもログインできます"}
             footer={
               <Button type="submit" loading={changingPassword}>
-                パスワードを変更
+                {hasPassword ? "パスワードを変更" : "パスワードを設定"}
               </Button>
             }
           >
             <div className="grid gap-4 sm:grid-cols-2">
+              {hasPassword && (
               <TextField
                 className="sm:col-span-2"
                 label="現在のパスワード"
@@ -276,6 +282,7 @@ export default function ProfilePage() {
                 onChange={setCurrentPassword}
                 disabled={changingPassword}
               />
+              )}
               <TextField
                 label="新しいパスワード"
                 required

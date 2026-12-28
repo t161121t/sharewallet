@@ -25,7 +25,8 @@ model User {
   id           String   @id @default(cuid())
   name         String
   email        String   @unique
-  passwordHash String   @map("password_hash")
+  /// Google・GitHubだけで登録した人はパスワードを持たないので null
+  passwordHash String?  @map("password_hash")
   color        String   @default("#c9a227")
   avatarUrl    String?  @map("avatar_url")
   createdAt    DateTime @default(now()) @map("created_at")
@@ -36,6 +37,7 @@ model User {
   shares             ExpenseShare[]
   createdInvitations GroupInvitation[]
   refreshTokens      RefreshToken[]
+  oauthAccounts      OAuthAccount[]
 
   @@map("users")
 }
@@ -152,4 +154,22 @@ model GroupInvitation {
   createdBy User  @relation(fields: [createdById], references: [id], onDelete: Cascade)
 
   @@map("group_invitations")
+}
+
+/// Google・GitHub などの外部アカウントとの紐付け。
+/// provider ごとの利用者ID(providerAccountId)で照合する。メールアドレスは
+/// 外部サービス側で変更されうるため、2回目以降のログインの照合には使わない。
+model OAuthAccount {
+  id                String   @id @default(cuid())
+  userId            String   @map("user_id")
+  /// "google" | "github"
+  provider          String
+  providerAccountId String   @map("provider_account_id")
+  createdAt         DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+  @@map("oauth_accounts")
 }
